@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.paint.Color?>
+
+<!-- Główny kontener aplikacji -->
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1">
+
+    <!-- Górna część okna -->
+    <top>
+
+        <!-- HBox ustawia elementy obok siebie -->
+        <HBox spacing="10" alignment="CENTER">
+
+            <!-- Ustawiamy odstępy od krawędzi -->
+            <padding>
+                <Insets top="10" bottom="10"
+                        left="10" right="10"/>
+            </padding>
+
+            <!-- Napis informacyjny -->
+            <Label text="Samochód:"/>
+
+            <!-- Lista rozwijana do wyboru samochodu -->
+            <ComboBox fx:id="carComboBox"
+                      prefWidth="180"/>
+
+            <!-- Przycisk dodawania samochodu -->
+            <Button fx:id="addCarButton"
+                    text="Dodaj nowy"/>
+
+            <!-- Przycisk usuwania samochodu -->
+            <Button fx:id="removeCarButton"
+                    text="Usuń"/>
+
+        </HBox>
+
+    </top>
+
+    <!-- Lewa część okna -->
+    <left>
+
+        <!-- ScrollPane pozwala przewijać zawartość -->
+        <ScrollPane fitToWidth="true" prefWidth="290">
+
+            <!-- VBox ustawia panele jeden pod drugim -->
+            <VBox spacing="5">
+
+                <!-- PANEL SAMOCHODU -->
+                <TitledPane text="Samochód" expanded="true">
+
+                    <!-- Ustawiamy elementy pionowo -->
+                    <VBox spacing="8">
+
+                        <!-- GridPane pozwala tworzyć wiersze i kolumny -->
+                        <GridPane hgap="5" vgap="5">
+
+                            <!-- Wiersz 0 - model samochodu -->
+                            <Label text="Model"
+                                   GridPane.rowIndex="0"
+                                   GridPane.columnIndex="0"/>
+
+                            <TextField fx:id="modelTextField"
+                                       editable="false"
+                                       prefWidth="120"
+                                       GridPane.rowIndex="0"
+                                       GridPane.columnIndex="1"/>
+
+                            <!-- Wiersz 1 - numer rejestracyjny -->
+                            <Label text="Nr rejestracyjny"
+                                   GridPane.rowIndex="1"
+                                   GridPane.columnIndex="0"/>
+
+                            <TextField fx:id="registrationTextField"
+                                       editable="false"
+                                       prefWidth="120"
+                                       GridPane.rowIndex="1"
+                                       GridPane.columnIndex="1"/>
+
+                            <!-- Wiersz 2 - waga samochodu -->
+                            <Label text="Waga [kg]"
+                                   GridPane.rowIndex="2"
+                                   GridPane.columnIndex="0"/>
+
+                            <TextField fx:id="weightTextField"
+                                       editable="false"
+                                       prefWidth="120"
+                                       GridPane.rowIndex="2"
+                                       GridPane.columnIndex="1"/>
+
+                            <!-- Wiersz 3 - prędkość samochodu -->
+                            <Label text="Prędkość [km/h]"
+                                   GridPane.rowIndex="3"
+                                   GridPane.columnIndex="0"/>
+
+                            <TextField fx:id="speedTextField"
+                                       editable="false"
+                                       prefWidth="120"
+                                       GridPane.rowIndex="3"
+                                       GridPane.columnIndex="1"/>
+
+                            <!-- Wiersz 4 - stan samochodu -->
+                            <Label text="Stan"
+                                   GridPane.rowIndex="4"
+                                   GridPane.columnIndex="0"/>
+
+                            <TextField fx:id="carStateTextField"
+                                       editable="false"
+                                       prefWidth="120"
+                                       GridPane.rowIndex="4"
+                                       GridPane.columnIndex="1"/>
+
+                        </GridPane>
+
+                        <!-- Przyciski ustawiamy obok siebie -->
+                        <HBox spacing="5">
+
+                            <!-- Włączanie samochodu -->
+                            <Button fx:id="startButton"
+                                    text="Włącz"/>
+
+                            <!-- Wyłączanie samochodu -->
+                            <Button fx:id="stopButton"
+                                    text="Wyłącz"/>
+
+                        </HBox>
+                        <!-- Linia oddzielająca ustawienia wyglądu -->
+                        <Separator/>
+
+                        <!-- Ustawienia koloru tła mapy -->
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+
+                            <!-- Napis informacyjny -->
+                            <Label text="Kolor tła:"/>
+
+                            <!-- Kontrolka pozwalająca wybierać kolor -->
+                            <ColorPicker fx:id="backgroundColorPicker"
+                                         prefWidth="130">
+
+                                <!-- Domyślny kolor tła -->
+                                <value>
+                                    <Color fx:constant="LIGHTGREEN"/>
+                                </value>
+
+                            </ColorPicker>
+
+                        </HBox>
+                    </VBox>
+
+                </TitledPane>
+
+                <!-- PANEL SILNIKA -->
+                <TitledPane text="Silnik" expanded="true">
+
+                    <!-- Ustawiamy elementy jeden pod drugim -->
+                    <VBox spacing="8">
+
+                        <!-- Etykieta i pole tekstowe obok siebie -->
+                        <HBox spacing="5" alignment="CENTER_LEFT">
+
+                            <!-- Napis informujący o obrotach -->
+                            <Label text="Obroty [obr/min]"/>
+
+                            <!-- Pole pokazujące aktualne obroty -->
+                            <TextField fx:id="rpmTextField"
+                                       editable="false"
+                                       prefWidth="100"/>
+
+                        </HBox>
+
+                        <!-- Przyciski sterujące silnikiem -->
+                        <HBox spacing="5">
+
+                            <!-- Zwiększenie obrotów silnika -->
+                            <Button fx:id="accelerateButton"
+                                    text="Dodaj gazu"/>
+
+                            <!-- Zmniejszenie obrotów silnika -->
+                            <Button fx:id="decelerateButton"
+                                    text="Ujmij gazu"/>
+
+                        </HBox>
+
+                    </VBox>
+
+                </TitledPane>
+
+                <!-- PANEL SKRZYNI BIEGÓW -->
+                <TitledPane text="Skrzynia biegów" expanded="true">
+
+                    <!-- Elementy ustawiamy pionowo -->
+                    <VBox spacing="8">
+
+                        <!-- Wyświetlanie aktualnego biegu -->
+                        <HBox spacing="5" alignment="CENTER_LEFT">
+
+                            <Label text="Aktualny bieg"/>
+
+                            <!-- Pole przechowujące numer biegu -->
+                            <TextField fx:id="gearTextField"
+                                       editable="false"
+                                       prefWidth="100"/>
+
+                        </HBox>
+
+                        <!-- Przyciski zmiany biegów -->
+                        <HBox spacing="5">
+
+                            <!-- Zwiększenie biegu -->
+                            <Button fx:id="gearUpButton"
+                                    text="Zwiększ bieg"/>
+
+                            <!-- Zmniejszenie biegu -->
+                            <Button fx:id="gearDownButton"
+                                    text="Zmniejsz bieg"/>
+
+                        </HBox>
+
+                    </VBox>
+
+                </TitledPane>
+
+                <!-- PANEL SPRZĘGŁA -->
+                <TitledPane text="Sprzęgło" expanded="true">
+
+                    <!-- Ustawiamy elementy pionowo -->
+                    <VBox spacing="8">
+
+                        <!-- Wyświetlanie aktualnego stanu sprzęgła -->
+                        <HBox spacing="5" alignment="CENTER_LEFT">
+
+                            <Label text="Stan"/>
+
+                            <!-- Informacja, czy sprzęgło jest wciśnięte -->
+                            <TextField fx:id="clutchStateTextField"
+                                       editable="false"
+                                       prefWidth="130"/>
+
+                        </HBox>
+
+                        <!-- Przyciski sterowania sprzęgłem -->
+                        <HBox spacing="5">
+
+                            <!-- Wciśnięcie sprzęgła -->
+                            <Button fx:id="pressClutchButton"
+                                    text="Wciśnij"/>
+
+                            <!-- Zwolnienie sprzęgła -->
+                            <Button fx:id="releaseClutchButton"
+                                    text="Zwolnij"/>
+
+                        </HBox>
+
+                    </VBox>
+
+                </TitledPane>
+
+            </VBox>
+
+        </ScrollPane>
+
+    </left>
+
+    <!-- Środkowa część okna -->
+    <center>
+
+        <!-- Pane pozwala swobodnie ustawiać elementy -->
+        <!-- Ustawiamy jasnozielone tło mapy -->
+        <Pane fx:id="mapPane"
+              style="-fx-background-color: lightgreen;">
+
+            <!-- Napis Mapa w lewym górnym rogu -->
+            <Label text="Mapa"
+                   layoutX="10"
+                   layoutY="10"/>
+
+            <!-- Element wyświetlający samochód -->
+            <ImageView fx:id="carImageView"
+                       fitWidth="40"
+                       preserveRatio="true"
+                       layoutX="20"
+                       layoutY="40">
+
+                <!-- Wczytujemy obrazek z resources/images -->
+                <image>
+                    <Image url="@/images/car.png"/>
+                </image>
+
+            </ImageView>
+
+        </Pane>
+
+    </center>
+
+</BorderPane>
