@@ -7,10 +7,15 @@ public class Skrzynia_biegow extends Komponent {
     private Sprzeglo sprzeglo;
 
     public Skrzynia_biegow(String nazwa, double waga, double cena) {
+        this(nazwa, waga, cena, 5, new Sprzeglo("Sprzęgło", 10, 300));
+    }
+
+    public Skrzynia_biegow(String nazwa, double waga, double cena,
+                           int iloscBiegow, Sprzeglo sprzeglo) {
         super(nazwa, waga, cena);
         this.iloscBiegow = iloscBiegow;
         this.sprzeglo = sprzeglo;
-        this.aktualnyBieg = 0; // czyli u nas 800
+        this.aktualnyBieg = 0;
         this.aktualnePrzelozenie = 0.0;
     }
 

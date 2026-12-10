@@ -7,8 +7,11 @@
 <?import javafx.scene.paint.Color?>
 
 <!-- Główny kontener aplikacji -->
-<BorderPane xmlns="http://javafx.com/javafx/21"
-            xmlns:fx="http://javafx.com/fxml/1">
+<BorderPane
+        xmlns="http://javafx.com/javafx"
+        xmlns:fx="http://javafx.com/fxml"
+        fx:controller="symulatorgui.SamochodController">
+
 
     <!-- Górna część okna -->
     <top>
@@ -121,11 +124,13 @@
 
                             <!-- Włączanie samochodu -->
                             <Button fx:id="startButton"
-                                    text="Włącz"/>
+                                    text="Włącz"
+                                    onAction="#onStartButton"/>
 
                             <!-- Wyłączanie samochodu -->
                             <Button fx:id="stopButton"
-                                    text="Wyłącz"/>
+                                    text="Wyłącz"
+                                    onAction="#onStopButton"/>
 
                         </HBox>
                         <!-- Linia oddzielająca ustawienia wyglądu -->
@@ -159,6 +164,21 @@
                     <!-- Ustawiamy elementy jeden pod drugim -->
                     <VBox spacing="8">
 
+                        <!-- Dane komponentu odziedziczone z klasy Komponent -->
+                        <GridPane hgap="5" vgap="5">
+                            <Label text="Nazwa" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="engineNameTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Cena" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <TextField fx:id="enginePriceTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="Waga [kg]" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="engineWeightTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        </GridPane>
+
                         <!-- Etykieta i pole tekstowe obok siebie -->
                         <HBox spacing="5" alignment="CENTER_LEFT">
 
@@ -177,11 +197,13 @@
 
                             <!-- Zwiększenie obrotów silnika -->
                             <Button fx:id="accelerateButton"
-                                    text="Dodaj gazu"/>
+                                    text="Dodaj gazu"
+                                    onAction="#onAccelerateButton"/>
 
                             <!-- Zmniejszenie obrotów silnika -->
                             <Button fx:id="decelerateButton"
-                                    text="Ujmij gazu"/>
+                                    text="Ujmij gazu"
+                                    onAction="#onDecelerateButton"/>
 
                         </HBox>
 
@@ -194,6 +216,21 @@
 
                     <!-- Elementy ustawiamy pionowo -->
                     <VBox spacing="8">
+
+                        <!-- Dane komponentu odziedziczone z klasy Komponent -->
+                        <GridPane hgap="5" vgap="5">
+                            <Label text="Nazwa" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="gearboxNameTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Cena" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <TextField fx:id="gearboxPriceTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="Waga [kg]" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="gearboxWeightTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        </GridPane>
 
                         <!-- Wyświetlanie aktualnego biegu -->
                         <HBox spacing="5" alignment="CENTER_LEFT">
@@ -212,11 +249,13 @@
 
                             <!-- Zwiększenie biegu -->
                             <Button fx:id="gearUpButton"
-                                    text="Zwiększ bieg"/>
+                                    text="Zwiększ bieg"
+                                    onAction="#onGearUpButton"/>
 
                             <!-- Zmniejszenie biegu -->
                             <Button fx:id="gearDownButton"
-                                    text="Zmniejsz bieg"/>
+                                    text="Zmniejsz bieg"
+                                    onAction="#onGearDownButton"/>
 
                         </HBox>
 
@@ -229,6 +268,21 @@
 
                     <!-- Ustawiamy elementy pionowo -->
                     <VBox spacing="8">
+
+                        <!-- Dane komponentu odziedziczone z klasy Komponent -->
+                        <GridPane hgap="5" vgap="5">
+                            <Label text="Nazwa" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="clutchNameTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Cena" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <TextField fx:id="clutchPriceTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="Waga [kg]" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="clutchWeightTextField" editable="false"
+                                       prefWidth="120" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        </GridPane>
 
                         <!-- Wyświetlanie aktualnego stanu sprzęgła -->
                         <HBox spacing="5" alignment="CENTER_LEFT">
@@ -247,11 +301,13 @@
 
                             <!-- Wciśnięcie sprzęgła -->
                             <Button fx:id="pressClutchButton"
-                                    text="Wciśnij"/>
+                                    text="Wciśnij"
+                                    onAction="#onPressClutchButton"/>
 
                             <!-- Zwolnienie sprzęgła -->
                             <Button fx:id="releaseClutchButton"
-                                    text="Zwolnij"/>
+                                    text="Zwolnij"
+                                    onAction="#onReleaseClutchButton"/>
 
                         </HBox>
 

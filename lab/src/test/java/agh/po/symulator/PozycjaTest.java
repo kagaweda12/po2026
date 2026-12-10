@@ -8,7 +8,7 @@ public class PozycjaTest {
 
     @Test
     // dodatnie wspolrzedne
-    void przemiescWartosciDodatnie() {
+    public void przemiescWartosciDodatnie() {
         Pozycja p = new Pozycja(0.0, 0.0);
         Pozycja cel = new Pozycja(10.0, 0.0);
 
@@ -19,7 +19,7 @@ public class PozycjaTest {
     }
     @Test
     // dla wartosci ujemnych (ruch w strone ujemnych wspolrzednych)
-    void przemiescWartosciUjemne() {
+    public void przemiescWartosciUjemne() {
         Pozycja p = new Pozycja(0.0, 0.0);
         Pozycja cel_ujemny = new Pozycja(-10.0, 0.0);
         p.przemiesc(0.1, 5.0, cel_ujemny);
@@ -31,5 +31,4 @@ public class PozycjaTest {
         p.przemiesc(0.1, -5.0, cel_ujemny);
         assertEquals(-0.5, p.getX(), 1e-6);
     }
-
 }
