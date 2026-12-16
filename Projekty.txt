@@ -11,7 +11,7 @@ Kategoria A: Symulacje procesów i systemów (wysoki potencjał na polimorfizm)
 2) System Zarządzania Ulem Pszczelim: Monitorowanie kolonii (temperatura, wilgotność, zapasy miodu), harmonogram przeglądów i alerty o rojeniu. Amelia Smosna, Martyna Kot
 
 3) Symulator Sortowni Paczek: Taśmociąg z czujnikami, sortowanie paczek według wagi/kierunku/priorytetu na odpowiednie rampy.
-
+Weronika Rozpondek
 4) Model Reaktora Chemicznego (uproszczony): Kontrola temperatury, ciśnienia i stężenia reagentów z regułami bezpieczeństwa i alarmami.
 
 5) Symulator Śluzy Wodnej na Kanale: Sterowanie poziomem wody, kolejką statków oczekujących i sekwencją otwierania wrót.
@@ -120,3 +120,5 @@ a dyspozytorom analizowanie zdarzeń, ustalanie priorytetów, przydzielanie odpo
 Andrzej Klimek, Cristian Święs
 54) System zarządzania asortymentem sklepu odzieżowego - oferta produktów (kategorie, ceny), sala sprzedaży (sprzedaż produktów, ilość sztuk na sali, wysyłanie requestów na magazyn), stan magazynowy (lokalizacja towaru, uzupełnianie towaru na sklepie, restock magazynu).
 Jakub Gut, Szymon Mordziński
+55) Symulator Kawiarni: Model obsługi zróżnicowanych profili klientów, komponowania napojów, zużycia składników i strategii pracy baristów w godzinach szczytu.
+Karolina Waga, Aleksandra Matus
