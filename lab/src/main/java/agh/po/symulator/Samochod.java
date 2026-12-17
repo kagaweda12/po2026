@@ -67,4 +67,9 @@ public class Samochod {
     public boolean isStanWlaczenia() {
         return stanWlaczenia;
     }
+
+    @Override
+    public String toString() {
+        return model + " - " + nrRejest;
+    }
 }

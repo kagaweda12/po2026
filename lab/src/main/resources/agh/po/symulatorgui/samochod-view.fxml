@@ -38,7 +38,8 @@
 
             <!-- Przycisk usuwania samochodu -->
             <Button fx:id="removeCarButton"
-                    text="Usuń"/>
+                    text="Usuń"
+                    onAction="#onRemoveCarButton"/>
 
         </HBox>
 
