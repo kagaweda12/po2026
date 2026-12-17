@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="symulatorgui.DodajSamochodController"
+      spacing="10" prefWidth="340">
+
+    <padding>
+        <Insets top="20" bottom="20" left="20" right="20"/>
+    </padding>
+
+    <Label text="Model samochodu"/>
+    <TextField fx:id="modelTextField"/>
+
+    <Label text="Numer rejestracyjny"/>
+    <TextField fx:id="registrationTextField"/>
+
+    <Label text="Rodzaj silnika"/>
+    <ComboBox fx:id="engineComboBox" prefWidth="300"/>
+
+    <HBox spacing="10" alignment="CENTER_RIGHT">
+
+        <Button fx:id="confirmButton" text="Dodaj"/>
+
+        <Button fx:id="cancelButton" text="Anuluj"
+                onAction="#onCancelButton"/>
+
+    </HBox>
+
+</VBox>

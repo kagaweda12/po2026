@@ -11,6 +11,10 @@ public class Pozycja {
         this.x += primX;
         this.y += primY;
     }
+    public boolean rowna(Pozycja druga) {
+        return Math.abs(getX() - druga.getX()) < 0.001
+                && Math.abs(getY() - druga.getY()) < 0.001;
+    }
     public String getPozycja() {
         return "(" + x + ", " + y + ")";
     }
