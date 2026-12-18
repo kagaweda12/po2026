@@ -23,7 +23,8 @@
 
     <HBox spacing="10" alignment="CENTER_RIGHT">
 
-        <Button fx:id="confirmButton" text="Dodaj"/>
+        <Button fx:id="confirmButton" text="Dodaj"
+                onAction="#onConfirmButton"/>
 
         <Button fx:id="cancelButton" text="Anuluj"
                 onAction="#onCancelButton"/>

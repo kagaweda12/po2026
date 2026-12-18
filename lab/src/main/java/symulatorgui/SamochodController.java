@@ -202,9 +202,11 @@ public class SamochodController implements SamochodListener {
         carComboBox.getSelectionModel().selectFirst();
         ustawAktywny(carComboBox.getSelectionModel().getSelectedItem());
 
-        mapPane.setOnMouseClicked(event -> {
+        mapPane.setOnMouseClicked(event -> { // zmodyfikowana funckcja przemieszczenie się do pozycji
 
-            double x = event.getX() - carImageView.getLayoutX()
+            double x = event.getX() - carImageView.getLayoutX() // ogryginalna wersja nie zatrzymywała samochodu w pkt
+                    // docelowym myszki tylko była względem lewego rogu mapy, zmieniłem to aby samochod się mogł poruszać
+                    // do faktycznego pkt klikniecia myszki
                     - carImageView.getBoundsInLocal().getWidth() / 2;
 
             double y = event.getY() - carImageView.getLayoutY()
@@ -215,7 +217,7 @@ public class SamochodController implements SamochodListener {
             samochod.jedzDo(cel);
         });
     }
-
+    // usuwanie i dodawanie samochodow:
     @FXML
     private void onRemoveCarButton() {
 
@@ -224,6 +226,8 @@ public class SamochodController implements SamochodListener {
             return;
         }
 
+        samochod.interrupt(); // aby zakonczyc watek uusnietego auta, aby nie dzialal w tle
+
         samochody.remove(samochod);
 
         carComboBox.getSelectionModel().selectFirst();
@@ -231,24 +235,12 @@ public class SamochodController implements SamochodListener {
         ustawAktywny(carComboBox.getSelectionModel().getSelectedItem());
     }
 
-    private void ustawAktywny(Samochod nowy) {
 
-        if (samochod != null) {
-            samochod.removeListener(this);
-        }
-
-        samochod = nowy;
-
-        if (samochod != null) {
-            samochod.addListener(this);
-            refresh();
-        }
-    }
     @FXML
     private void onAddCarButton() throws IOException {
 
         FXMLLoader loader = new FXMLLoader(
-                getClass().getResource("dodaj-samochod-view.fxml"));
+                getClass().getResource("/agh/po/symulatorgui/dodaj-samochod-view.fxml"));
 
         Stage stage = new Stage();
         stage.setScene(new Scene(loader.load()));
@@ -268,7 +260,7 @@ public class SamochodController implements SamochodListener {
         ustawAktywny(nowy);
     }
 
-    public boolean czyNumerIstnieje(String nrRejest) {
+    public boolean czyNumerIstnieje(String nrRejest) { //dodatkowa metoda sprawdza czy rejestracja jest juz zajeta
         for (Samochod s : samochody) {
             if (s.getNrRejest().equalsIgnoreCase(nrRejest)) {
                 return true;
@@ -276,6 +268,19 @@ public class SamochodController implements SamochodListener {
         }
 
         return false;
+    }
+    private void ustawAktywny(Samochod nowy) {
+
+        if (samochod != null) {
+            samochod.removeListener(this);
+        }
+
+        samochod = nowy;
+
+        if (samochod != null) {
+            samochod.addListener(this);
+            refresh();
+        }
     }
 
     @Override

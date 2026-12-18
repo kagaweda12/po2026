@@ -34,7 +34,8 @@
 
             <!-- Przycisk dodawania samochodu -->
             <Button fx:id="addCarButton"
-                    text="Dodaj nowy"/>
+                    text="Dodaj nowy"
+                    onAction="#onAddCarButton"/>
 
             <!-- Przycisk usuwania samochodu -->
             <Button fx:id="removeCarButton"
