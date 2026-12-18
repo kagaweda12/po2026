@@ -29,6 +29,7 @@ Wiktor Gucwa, Karol Kantor
 Kategoria B: Tematy bardziej techniczne (sieci, systemy, niższy poziom)
 
 11) Mini Serwer HTTP: Własna implementacja serwera obsługującego żądania GET/POST, routing ścieżek i serwowanie plików statycznych (biblioteka gniazd/Sockets, bez frameworków webowych).
+Bartosz Czyszczoń
 
 12) Rozproszony Czat Klient-Serwer: Komunikacja wielu klientów przez gniazda sieciowe, pokoje rozmów, obsługa rozłączeń i historii wiadomości.
 Hubert Czajkowski, Bartłomiej Kupiec 
@@ -69,7 +70,7 @@ Bartosz Myśliwiec, Przemysław Pakuła
 29) System Generowania Losowych Lochów (Procedural Dungeon Generator): Algorytm generujący połączone pomieszczenia i korytarze, rozmieszczenie przeciwników/skarbów według reguł.
 Jakub Kłucjasz, Bartosz Skowroński
 30) Gra Logiczna Puzzle z Mechaniką Grawitacji (np. typu "2048" lub "Match-3"): Plansza z klockami, reguły łączenia/znikania, system punktacji i poziom trudności.
-
+Mateusz Janas,Beniamin Hager
 Kategoria D: Systemy specjalistyczne i domenowe (Idealne na diagramy przypadków użycia)
 
 31) System Zarządzania Laboratorium Badawczym: Rezerwacja aparatury, próbki i ich cykl życia (pobranie -> analiza -> archiwizacja), harmonogram badań.
@@ -122,3 +123,5 @@ Andrzej Klimek, Cristian Święs
 Jakub Gut, Szymon Mordziński
 55) Symulator Kawiarni: Model obsługi zróżnicowanych profili klientów, komponowania napojów, zużycia składników i strategii pracy baristów w godzinach szczytu.
 Karolina Waga, Aleksandra Matus
+
+System do prowadzenia ligi bowlingowej DMP (scoring, terminarz, tabele, statystyki) - Patryk Antosiak, Aleksandra Mierzejewska
