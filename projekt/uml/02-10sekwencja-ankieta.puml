@@ -1,0 +1,84 @@
+@startuml
+
+title Wypełnienie lub pominięcie ankiety
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 30
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam shadowing false
+skinparam sequenceArrowColor #334155
+skinparam sequenceLifeLineBorderColor #94A3B8
+hide footbox
+
+actor "Uczestnik" as Participant
+boundary "Panel WWW\nuczestnika" as GUI_P
+control "Serwer\nJava" as Server
+database "PostgreSQL" as DB
+boundary "Panel WWW\nprowadzącego" as GUI_H
+
+note over GUI_P, Server
+    Ankieta otwarta (SURVEY).
+    Autoryzowane połączenie WebSocket.
+end note
+
+alt Wypełnienie ankiety
+    note right of GUI_P
+        Wyślij nieaktywny,
+        dopóki nie wybrano oceny.
+    end note
+    Participant -> GUI_P : Wybierz ocenę i wyślij
+    GUI_P ->> Server : SUBMITTED\n(ocena, komentarz opcjonalny)
+else Pominięcie ankiety
+    Participant -> GUI_P : Pomiń ankietę
+    GUI_P ->> Server : SKIPPED
+end
+
+Server -> Server : Sprawdź dostęp, stan\nSURVEY i dane decyzji
+
+note right of Server
+    SUBMITTED: ocena obowiązkowa 0-100%.
+    SKIPPED: bez oceny i komentarza.
+end note
+
+break Brak dostępu lub niepoprawne dane
+    Server ->> GUI_P : Odmowa
+    GUI_P --> Participant : Wyświetl komunikat
+end
+
+Server -> Server : Pobierz anonimowe ID\nz połączenia
+Server -> DB : Zapisz decyzję [SURVEY, PENDING]\ni oblicz postęp
+DB --> Server : Zbiorczy postęp lub błąd
+
+break Decyzja już podjęta lub błąd
+    Server ->> GUI_P : Odmowa zapisu
+    GUI_P --> Participant : Wyświetl komunikat
+end
+
+Server ->> GUI_P : Decyzja zapisana
+GUI_P --> Participant : Wyświetl potwierdzenie
+Server ->> GUI_H : WebSocket: zbiorczy postęp
+GUI_H -> GUI_H : Aktualizuj licznik
+
+opt Wszystkie decyzje rozliczone
+    GUI_H -> GUI_H : Odblokuj przycisk\nZakończ spotkanie
+end
+
+note over Server, DB
+    Tylko dane sesyjne.
+    Ocena: obowiązkowa przy SUBMITTED.
+    Komentarz opcjonalny.
+    SKIPPED bez oceny i komentarza.
+end note
+
+' Brak oceny to null, nie 0. Nie ustawiamy domyślnej oceny.
+' Serwer odrzuca SUBMITTED bez oceny nawet przy obejściu GUI.
+' Kontrola PENDING i zapis decyzji muszą być atomowe.
+' Licznik obejmuje rozliczone decyzje, bez ujawniania autorów.
+' Obsługa rozłączeń i synchronizacja powiadomień: etap implementacji.
+' Warunek zakończenia sesji ponownie sprawdza serwer w sekwencji 11.
+
+@enduml

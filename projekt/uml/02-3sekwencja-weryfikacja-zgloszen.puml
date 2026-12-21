@@ -1,0 +1,65 @@
+@startuml
+
+title Weryfikacja zgłoszeń
+
+actor "Prowadzący" as Host
+boundary "Panel WWW prowadzącego" as GUI_H
+control "Serwer webowy (Java)" as Server
+database "PostgreSQL" as DB
+boundary "Panel WWW uczestnika" as GUI_P
+actor "Uczestnik" as Participant
+
+Host -> GUI_H : Otwórz listę zgłoszeń
+GUI_H -> Server : Pobierz zgłoszenia (ID spotkania)
+Server -> Server : Sprawdź uprawnienia prowadzącego
+Server -> DB : Pobierz listę zgłoszeń, jeśli REGISTRATION\n(i prowadzący jest uprawniony)
+DB --> Server : Lista zgłoszeń (ID, e-mail, status) lub odmowa/błąd
+
+alt Dostęp do listy dozwolony i odczyt udany
+    Server --> GUI_H : Lista zgłoszeń
+    GUI_H --> Host : Wyświetl listę
+
+    loop Dla kolejnych zgłoszeń oczekujących na decyzję
+        Host -> GUI_H : Akceptuj lub odrzuć zgłoszenie
+        GUI_H -> Server : Decyzja (ID spotkania, ID zgłoszenia, status)
+        Server -> Server : Sprawdź uprawnienia i decyzję
+
+        alt Poprawne uprawnienia i decyzja
+            Server -> DB : Zmień status na ACCEPTED lub REJECTED\nTylko jeśli REGISTRATION i zgłoszenie PENDING\nw danym spotkaniu
+
+            alt Aktualizacja udana
+                DB --> Server : Status zapisany
+                Server --> GUI_H : Zaktualizowany status zgłoszenia
+                GUI_H --> Host : Odśwież listę
+                Server ->> GUI_P : WebSocket: decyzja dla danego zgłoszenia
+                GUI_P --> Participant : Wyświetl decyzję
+
+            else Rejestracja zamknięta, brak zgłoszenia lub błąd
+                DB --> Server : Odmowa lub błąd
+                Server --> GUI_H : Nie zmieniono statusu
+                GUI_H --> Host : Wyświetl komunikat
+            end
+
+        else Brak uprawnień lub niepoprawna decyzja
+            Server --> GUI_H : Odrzucono żądanie
+            GUI_H --> Host : Wyświetl komunikat
+        end
+    end
+
+else Brak dostępu, rejestracja zamknięta lub błąd odczytu
+    Server --> GUI_H : Lista niedostępna
+    GUI_H --> Host : Wyświetl komunikat
+end
+
+note over Server, DB
+    Operacje dotyczą wyłącznie domeny rejestracyjnej.
+    Anonimowe ID zostanie nadane przy rozpoczęciu spotkania.
+end note
+
+note over GUI_P, Participant
+    ACCEPTED: oczekuj na rozpoczęcie spotkania.
+    REJECTED: brak dostępu do czatu.
+    Powiadomienie na aktywnym połączeniu uczestnika.
+end note
+
+@enduml

@@ -1,0 +1,212 @@
+@startuml
+title ChatAnonim - wstępny diagram klas
+
+left to right direction
+scale max 1600 width
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBorderColor #64748B
+skinparam classBackgroundColor #FFFFFF
+skinparam ArrowColor #475569
+skinparam packageStyle rectangle
+skinparam packageBorderColor #94A3B8
+skinparam packageTitleFontSize 16
+skinparam nodesep 45
+skinparam ranksep 50
+skinparam linetype ortho
+hide empty members
+
+package "web" #DBEAFE {
+    class MeetingController {
+        + createMeeting()
+        + registerParticipant()
+        + getReport()
+    }
+
+    class MeetingWebSocketHandler {
+        + onOpen()
+        + onMessage()
+        + onClose()
+    }
+}
+
+package "service" #CCFBF1 {
+    class MeetingService {
+        + createMeeting()
+        + startMeeting()
+        + closeChat()
+        + finishMeeting()
+    }
+
+    class RegistrationService {
+        + register()
+        + listRegistrations()
+        + decideRegistration()
+    }
+
+    class SessionService {
+        + prepareAnonymousSession()
+        + joinMeeting()
+        + blockParticipant()
+    }
+
+    class ChatService {
+        + loadHistory()
+        + sendQuestion()
+        + sendAnswer()
+    }
+
+    class SurveyService {
+        + submitSurvey()
+        + skipSurvey()
+        + getProgress()
+    }
+
+    class SpamDetector {
+        + checkLimit()
+    }
+}
+
+package "repository" #FEF3C7 {
+    interface MeetingRepository
+    interface RegistrationRepository
+    interface SessionRepository
+}
+
+package "model" #E0E7FF {
+    class Meeting {
+        - id: UUID
+        - name: String
+        - hostId: UUID
+        - status: MeetingStatus
+    }
+
+    class Registration {
+        - id: UUID
+        - meetingId: UUID
+        - email: String
+        - status: RegistrationStatus
+    }
+
+    class AnonymousParticipant {
+        - meetingId: UUID
+        - anonymousId: int
+        - tokenHash: String
+        - blocked: boolean
+    }
+
+    class Message {
+        - id: UUID
+        - meetingId: UUID
+        - authorId: Integer
+        - replyToId: UUID
+        - text: String
+    }
+
+    class Survey {
+        - meetingId: UUID
+        - anonymousId: int
+        - score: Integer
+        - comment: String
+        - status: SurveyStatus
+    }
+
+    class MeetingReport {
+        - meetingId: UUID
+        - averageScore: Double
+    }
+}
+
+' Zależności warstw
+MeetingController ..> MeetingService
+MeetingController ..> RegistrationService
+MeetingController ..> SessionService
+MeetingController ..> SurveyService
+
+MeetingWebSocketHandler ..> SessionService
+MeetingWebSocketHandler ..> ChatService
+MeetingWebSocketHandler ..> SurveyService
+
+MeetingService ..> MeetingRepository
+MeetingService ..> SessionRepository
+RegistrationService ..> RegistrationRepository
+SessionService ..> SessionRepository
+ChatService ..> SessionRepository
+ChatService ..> SpamDetector
+SurveyService ..> SessionRepository
+
+' Relacje modelu
+Meeting "1" -- "0..*" Registration
+Meeting "1" -- "0..*" AnonymousParticipant
+Meeting "1" -- "0..*" Message
+Meeting "1" -- "0..*" Survey
+Meeting "1" -- "0..1" MeetingReport
+AnonymousParticipant "1" -- "0..*" Message : author
+AnonymousParticipant "1" -- "0..1" Survey
+Message "0..1" <-- "0..*" Message : replyTo
+
+' Delikatne wymuszenie układu
+MeetingController -[hidden]down- MeetingWebSocketHandler
+MeetingService -[hidden]right- RegistrationService
+RegistrationService -[hidden]right- SessionService
+SessionService -[hidden]right- ChatService
+ChatService -[hidden]right- SurveyService
+MeetingRepository -[hidden]right- RegistrationRepository
+RegistrationRepository -[hidden]right- SessionRepository
+Meeting -[hidden]down- Registration
+Registration -[hidden]down- AnonymousParticipant
+AnonymousParticipant -[hidden]right- Message
+Message -[hidden]right- Survey
+Survey -[hidden]right- MeetingReport
+
+legend bottom
+Wersja wstępna - diagram pokazuje ogólną strukturę aplikacji.
+Szczegóły metod, klas i pakietów mogą ulec zmianie podczas implementacji.
+Brak bezpośredniej relacji Registration -> AnonymousParticipant jest celowy.
+endlegend
+
+note bottom of Registration
+Dane rejestracyjne:
+- email
+- status zgłoszenia
+Dozwolone domeny:
+@student.agh.edu.pl
+@agh.edu.pl
+end note
+
+note bottom of AnonymousParticipant
+Dane anonimowej sesji:
+- losowe ID
+- hash tokenu
+- blokada za spam
+Brak danych osobowych.
+end note
+
+note bottom of Message
+authorId = null oznacza
+odpowiedź prowadzącego.
+replyToId wskazuje pytanie.
+end note
+
+note bottom of Meeting
+MeetingStatus:
+REGISTRATION
+CHAT
+SURVEY
+FINISHED
+end note
+
+note bottom of Survey
+SurveyStatus:
+PENDING
+SUBMITTED
+SKIPPED
+score = null oznacza brak oceny.
+0 jest poprawną oceną.
+end note
+
+@enduml

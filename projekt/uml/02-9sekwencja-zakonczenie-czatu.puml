@@ -1,0 +1,58 @@
+@startuml
+
+title Zakończenie czatu i udostępnienie ankiety
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 30
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam shadowing false
+skinparam sequenceArrowColor #334155
+skinparam sequenceLifeLineBorderColor #94A3B8
+hide footbox
+
+actor "Prowadzący" as Host
+boundary "Panel WWW\nprowadzącego" as GUI_H
+control "Serwer\nJava" as Server
+database "PostgreSQL" as DB
+boundary "Panel WWW\nuczestnika" as GUI_P
+actor "Uczestnik" as Participant
+
+Host -> GUI_H : Zakończ czat
+GUI_H -> Server : Żądanie zakończenia\n(ID spotkania)
+Server -> Server : Sprawdź uprawnienia
+
+break Brak uprawnień
+    Server --> GUI_H : Odmowa
+    GUI_H --> Host : Wyświetl błąd
+end
+
+Server -> DB : Zmień CHAT na SURVEY\ni przygotuj listę ankiet
+DB --> Server : Liczba uprawnionych (N)\nlub błąd
+
+break Zmiana stanu nieudana
+    Server --> GUI_H : Nie zakończono czatu
+    GUI_H --> Host : Wyświetl błąd
+end
+
+Server -> Server : Zablokuj wysyłanie\nwiadomości
+Server --> GUI_H : SURVEY, postęp 0/N
+GUI_H --> Host : Wyświetl licznik ankiet
+opt Brak wymaganych ankiet (N = 0)
+    GUI_H -> GUI_H : Odblokuj przycisk\nZakończ spotkanie
+end
+
+loop Dla uprawnionych uczestników online
+    Server ->> GUI_P : WebSocket: otwórz ankietę
+    GUI_P --> Participant : Wyświetl ankietę\n(Wypełnij / Pomiń)
+end
+
+note over Server, DB
+    Tylko anonimowe dane sesyjne.
+    Prowadzący widzi zbiorczy postęp.
+end note
+
+@enduml

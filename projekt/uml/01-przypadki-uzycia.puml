@@ -1,38 +1,77 @@
 @startuml
 left to right direction
 
-' TODO: zastąpcie "Użytkownik" właściwą nazwą aktora (np. Klient, Pracownik,
-' Administrator...) i dodajcie kolejnych aktorów, jeśli ich macie więcej.
-actor "Użytkownik" as User
+actor "Uczestnik" as Participant
+actor "Prowadzący" as Host
 
-package "Nazwa waszej aplikacji" {
+package "ChatAnonim" {
 
-    ' TODO: to są tylko przykładowe, generyczne przypadki użycia.
-    ' Zastąpcie je / dopiszcie własne, dopasowane do waszego tematu projektu.
-    usecase "Zaloguj się" as UC_Login
-    usecase "Przeglądaj dane" as UC_Browse
-    usecase "Dodaj nowy element" as UC_Add
-    usecase "Edytuj istniejący element" as UC_Edit
-    usecase "Usuń element" as UC_Delete
+    package "Rejestracja i przygotowanie" {
+        usecase "Utwórz spotkanie" as UC_Create
+        usecase "Zapisz się na spotkanie" as UC_Register
+        usecase "Zweryfikuj zgłoszenia" as UC_Accept
+        usecase "Rozpocznij spotkanie" as UC_Start
+        usecase "Dołącz do spotkania" as UC_Join
+    }
 
-    User --> UC_Login
-    User --> UC_Browse
-    User --> UC_Add
-    User --> UC_Edit
-    User --> UC_Delete
+    package "Czat" {
+        usecase "Czytaj wiadomości" as UC_Read
+        usecase "Zadaj anonimowe pytanie" as UC_Ask
+        usecase "Odpowiedz na pytanie" as UC_Answer
+    }
 
-    ' Przykład relacji <<include>> — UC_Add zawsze wymaga bycia zalogowanym.
-    UC_Add .> UC_Login : <<include>>
-    UC_Edit .> UC_Login : <<include>>
-    UC_Delete .> UC_Login : <<include>>
+    package "Ankieta i podsumowanie" {
+        usecase "Zakończ czat i udostępnij ankietę" as UC_CloseChat
+        usecase "Wypełnij anonimową ankietę" as UC_Survey
+        usecase "Zakończ spotkanie i wygeneruj raport" as UC_End
+    }
+
+    Participant --> UC_Register
+    Participant --> UC_Join
+    Participant --> UC_Read
+    Participant --> UC_Ask
+    Participant --> UC_Survey
+
+    Host --> UC_Create
+    Host --> UC_Accept
+    Host --> UC_Start
+    Host --> UC_Read
+    Host --> UC_Answer
+    Host --> UC_CloseChat
+    Host --> UC_End
+
+    ' Reguły do rozwinięcia na diagramach sekwencji:
+    ' UC_Create: panel WWW, unikalny link do rejestracji.
+    ' UC_Register: e-mail AGH (@student.agh.edu.pl lub @agh.edu.pl),
+    '              zapis tylko przed startem; opcjonalny kod jednorazowy.
+    ' UC_Accept: lista zgłoszeń, akceptacja lub odrzucenie przed startem.
+    ' UC_Start: blokada zapisów i akceptacji, unikalne losowe ID,
+    '           przekazanie dostępu i usunięcie/odcięcie mapowania e-mail - ID.
+    ' UC_Join: tylko wcześniej zaakceptowana osoba z anonimowym dostępem sesyjnym.
+    ' UC_Read: uczestnicy są widoczni jako Participant + ID, bez danych osobowych.
+    ' UC_Ask: automatyczna kontrola limitu przez serwer, flagowanie i usunięcie.
+    '         Wstępnie spam = więcej niż 3 wiadomości w 60 sekund (4. wiadomość).
+    '         Limit konfigurowalny w systemie, bez ustawień przez prowadzącego;
+    '         wartość i sposób liczenia okna czasowego do ostatecznego ustalenia.
+    ' UC_Answer: odpowiedzi prowadzącego bez limitu antyspamowego.
+    ' UC_CloseChat: koniec części czatowej, automatyczne udostępnienie ankiety;
+    '               prowadzący czeka na feedback, sesja pozostaje otwarta dla ankiet.
+    ' UC_Survey: dobrowolna ankieta; wyślij ocenę 0-100% (komentarz opcjonalny)
+    '            albo pomiń; jedna decyzja na anonimowe ID. Brak oceny to nie 0%.
+    ' UC_End: po rozliczeniu wszystkich wymaganych decyzji zamknięcie sesji
+    '         i raport pytań, odpowiedzi oraz zbiorczych ocen, bez e-maili.
+    '         Brak wymaganych decyzji pozwala zakończyć sesję; obsługa rozłączeń
+    '         do ustalenia podczas implementacji.
+    ' Oba panele WWW; komunikacja w czasie rzeczywistym przez WebSocket.
+    ' Agent (bot): wewnętrzny moderator przez API, planowany na etap 7 (Ollama).
+    ' Zakres: antyspam, moderacja słownictwa, wsparcie ponownego dołączenia
+    ' wcześniej zaakceptowanych uczestników, którzy już brali udział.
+    ' Reguły uprawnień i anonimowości egzekwuje serwer. Szczegóły AI na etap 7.
 }
 
-' Wskazówki:
-' - left to right direction układa aktorów po lewej, przypadki po prawej
-'   (czytelniejsze przy więcej niż 1 aktorze).
-' - <<include>> = przypadek ZAWSZE wywołuje inny jako swoją część.
-' - <<extend>> = przypadek OPCJONALNIE rozszerza inny, tylko w pewnych warunkach.
-' - Grupujcie powiązane przypadki użycia w podpakiety (package "Nazwa grupy" { ... }),
-'   jeśli macie ich więcej niż 5-6 — tak jak w materiale z zajęć (system biblioteczny).
+legend bottom
+    Agent (bot): planowany moderator wewnętrzny (etap 7).
+    Anonimowość: dane rejestracyjne oddzielone od danych sesji.
+endlegend
 
 @enduml

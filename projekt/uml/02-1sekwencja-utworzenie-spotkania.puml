@@ -1,0 +1,47 @@
+@startuml
+
+title Utworzenie spotkania
+
+actor "Prowadzący" as Host
+boundary "Panel WWW prowadzącego" as GUI
+control "Serwer webowy (Java)" as Server
+database "PostgreSQL" as DB
+
+Host -> GUI : Wybierz "Utwórz spotkanie"
+GUI --> Host : Wyświetl formularz
+Host -> GUI : Podaj nazwę i zatwierdź
+GUI -> Server : Żądanie utworzenia spotkania (nazwa)
+Server -> Server : Sprawdź uprawnienia i dane
+
+alt Poprawne dane i uprawnienia
+
+    Server -> DB : Zapisz spotkanie (nazwa, REGISTRATION)
+
+    alt Zapis udany
+        DB --> Server : ID spotkania
+        Server -> Server : Utwórz link do strony spotkania
+        Server --> GUI : Potwierdzenie utworzenia (ID, link)
+        GUI --> Host : Wyświetl link do udostępnienia
+
+        opt Skopiowanie linku
+            Host -> GUI : Kopiuj link
+            GUI --> Host : Link skopiowany
+        end
+
+        note over Host, GUI
+            Prowadzący udostępnia link uczestnikom poza aplikacją.
+            Link prowadzi do rejestracji, nie daje dostępu do czatu.
+        end note
+
+    else Błąd zapisu
+        DB --> Server : Błąd
+        Server --> GUI : Nie udało się utworzyć spotkania
+        GUI --> Host : Wyświetl komunikat o błędzie
+    end
+
+else Niepoprawne dane lub brak uprawnień
+    Server --> GUI : Odrzucono żądanie
+    GUI --> Host : Wyświetl komunikat o błędzie
+end
+
+@enduml

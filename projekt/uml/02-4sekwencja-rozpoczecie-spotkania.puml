@@ -1,0 +1,87 @@
+@startuml
+
+title Rozpoczęcie spotkania
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 30
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam shadowing false
+skinparam sequenceArrowColor #334155
+skinparam sequenceLifeLineBorderColor #94A3B8
+hide footbox
+
+actor "Prowadzący" as Host
+boundary "Panel WWW\nprowadzącego" as GUI_H
+control "Serwer\nJava" as Server
+database "PostgreSQL" as DB
+boundary "Panel WWW\nuczestnika" as GUI_P
+actor "Uczestnik" as Participant
+
+Host -> GUI_H : Rozpocznij spotkanie
+GUI_H -> Server : Żądanie startu\n(istniejące ID spotkania)
+Server -> Server : Sprawdź uprawnienia\ndo danego spotkania
+
+break Brak uprawnień
+    Server --> GUI_H : Odmowa
+    GUI_H --> Host : Wyświetl błąd
+end
+Server -> DB : Zablokuj zapisy, decyzje\ni listę [REGISTRATION]
+DB --> Server : Lista ACCEPTED lub błąd
+
+break Blokada lub odczyt nieudane
+    Server --> GUI_H : Start nieudany
+    GUI_H --> Host : Wyświetl błąd
+end
+
+Server ->> GUI_H : Zamknięto rejestrację
+GUI_H -> GUI_H : Usuń listę e-maili z widoku
+
+loop Dla każdego zaakceptowanego zgłoszenia
+    Server -> Server : Losuj unikalne ID\ni token sesyjny
+    Server -> DB : Zapisz ID i skrót tokenu
+    DB --> Server : Wynik zapisu
+
+    opt Zapis udany i bezpieczny kanał dostępny
+        Server ->> GUI_P : WebSocket: ID i token\n(prywatnie)
+        GUI_P -> GUI_P : Zachowaj dane dostępowe
+        GUI_P --> Participant : Oczekuj na otwarcie czatu
+    end
+end
+
+break Błąd przygotowania sesji
+    Server -> Server : Zablokuj dostęp\ni usuń dane tymczasowe
+    Server --> GUI_H : Start nieudany
+    GUI_H --> Host : Wyświetl błąd
+end
+
+Server -> Server : Usuń mapowania i powiązania\nz rejestracją
+Server -> DB : Ustaw stan CHAT
+DB --> Server : Wynik zmiany
+
+alt Start udany
+    Server --> GUI_H : Spotkanie rozpoczęte
+    GUI_H --> Host : Wyświetl czat
+    Server ->> GUI_P : WebSocket: CHAT\n(zdarzenie spotkania)
+    GUI_P --> Participant : Możesz dołączyć\n[masz token]
+
+else Błąd zmiany stanu
+    Server --> GUI_H : Start nieudany
+    GUI_H --> Host : Wyświetl błąd
+end
+
+' Przed otwarciem czatu usuń wszystkie mapowania
+' pomiędzy rejestracją a anonimową sesją.
+
+' Nie otwieraj czatu przy błędzie anonimizacji.
+' Nieudany start wymaga bezpiecznego wycofania
+' lub odzyskania operacji.
+
+' Przekazanie tokenu musi być prywatne.
+' Obsługa nieobecnych uczestników podczas startu
+' zostanie ustalona przy implementacji.
+
+@enduml

@@ -1,0 +1,72 @@
+@startuml
+
+title Zakończenie spotkania i raport
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 30
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam shadowing false
+skinparam sequenceArrowColor #334155
+skinparam sequenceLifeLineBorderColor #94A3B8
+hide footbox
+
+actor "Prowadzący" as Host
+boundary "Panel WWW\nprowadzącego" as GUI_H
+control "Serwer\nJava" as Server
+database "PostgreSQL" as DB
+boundary "Panel WWW\nuczestników" as GUI_P
+
+Host -> GUI_H : Zakończ spotkanie
+GUI_H -> Server : Zakończ (ID spotkania)
+Server -> Server : Sprawdź uprawnienia
+
+break Brak uprawnień
+    Server --> GUI_H : Odmowa
+    GUI_H --> Host : Wyświetl błąd
+end
+
+Server -> DB : Pobierz stan i postęp ankiet
+DB --> Server : Stan i licznik lub błąd
+
+break Nie SURVEY, oczekujące decyzje lub błąd
+    Server --> GUI_H : Zakończenie niedostępne
+    GUI_H --> Host : Wyświetl komunikat
+end
+
+Server -> DB : Pobierz pytania, odpowiedzi\ni zbiorcze wyniki ankiet
+DB --> Server : Dane raportu lub błąd
+
+Server -> Server : Wygeneruj anonimowy raport\n[odczyt udany]
+
+break Błąd odczytu lub generowania
+    Server --> GUI_H : Raport niedostępny
+    GUI_H --> Host : Wyświetl błąd
+end
+
+Server -> DB : Zapisz raport i ustaw FINISHED\n[SURVEY, decyzje rozliczone]
+DB --> Server : Wynik zapisu
+
+break Zapis nieudany
+    Server --> GUI_H : Nie zakończono spotkania
+    GUI_H --> Host : Wyświetl błąd
+end
+
+Server -> Server : Unieważnij dostęp sesyjny
+Server --> GUI_H : FINISHED, raport
+GUI_H --> Host : Wyświetl raport
+
+Server ->> GUI_P : WebSocket: FINISHED
+GUI_P -> GUI_P : Wyświetl koniec spotkania
+Server -> Server : Zamknij połączenia\nWebSocket spotkania
+
+note over Server, DB
+    Raport: pytania z anonimowym ID,
+    odpowiedzi i zbiorcze oceny.
+    Bez danych rejestracyjnych i tokenów.
+end note
+
+@enduml

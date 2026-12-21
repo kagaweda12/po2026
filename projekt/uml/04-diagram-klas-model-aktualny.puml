@@ -1,0 +1,170 @@
+@startuml
+title ChatAnonim - aktualny model
+caption Pakiet agh.chatanonim.model
+
+' Zachowanie proporcji SVG w podgladzie
+skinparam preserveAspectRatio xMidYMid meet
+skinparam svgDimensionStyle false
+
+' Czytelny, kompaktowy wyglad
+top to bottom direction
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam classFontSize 17
+skinparam classFontStyle bold
+skinparam classAttributeFontSize 15
+skinparam classAttributeIconSize 0
+skinparam classBorderColor #64748B
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #DBEAFE
+skinparam ArrowColor #475569
+skinparam ArrowFontSize 12
+skinparam nodesep 30
+skinparam ranksep 40
+skinparam minClassWidth 235
+skinparam legendFontSize 13
+hide circle
+
+class Meeting {
+    - id : UUID
+    - name : String
+    - hostId : UUID
+    - status : MeetingStatus
+    --
+    + Meeting(String, UUID)
+    + getId() : UUID
+    + getName() : String
+    + getHostId() : UUID
+    + getStatus() : MeetingStatus
+    + setStatus(MeetingStatus) : void
+}
+
+class Registration {
+    - id : UUID
+    - meetingId : UUID
+    - email : String
+    - status : RegistrationStatus
+    --
+    + Registration(UUID, String)
+    + getId() : UUID
+    + getMeetingId() : UUID
+    + getEmail() : String
+    + getStatus() : RegistrationStatus
+    + setStatus(RegistrationStatus) : void
+}
+
+class AnonymousParticipant {
+    - meetingId : UUID
+    - anonymousId : int
+    - tokenHash : String
+    - blocked : boolean
+    --
+    + AnonymousParticipant(UUID, int, String)
+    + getMeetingId() : UUID
+    + getAnonymousId() : int
+    + getTokenHash() : String
+    + isBlocked() : boolean
+    + block() : void
+}
+
+class Message {
+    - id : UUID
+    - meetingId : UUID
+    - authorId : Integer
+    - replyToId : UUID
+    - text : String
+    --
+    + Message(UUID, Integer, UUID, String)
+    + getId() : UUID
+    + getMeetingId() : UUID
+    + getAuthorId() : Integer
+    + getReplyToId() : UUID
+    + getText() : String
+    + isHostMessage() : boolean
+}
+
+class Survey {
+    - meetingId : UUID
+    - anonymousId : int
+    - score : Integer
+    - comment : String
+    - status : SurveyStatus
+    --
+    + Survey(UUID, int)
+    + getMeetingId() : UUID
+    + getAnonymousId() : int
+    + getScore() : Integer
+    + getComment() : String
+    + getStatus() : SurveyStatus
+    + submit(Integer, String) : void
+    + skip() : void
+}
+
+class MeetingReport {
+    - meetingId : UUID
+    - messages : List<Message>
+    - averageScore : Double
+    - submittedCount : int
+    - skippedCount : int
+    --
+    + MeetingReport(UUID, List<Message>, Double, int, int)
+    + getMeetingId() : UUID
+    + getMessages() : List<Message>
+    + getAverageScore() : Double
+    + getSubmittedCount() : int
+    + getSkippedCount() : int
+}
+
+enum MeetingStatus #EDE9FE {
+    REGISTRATION
+    CHAT
+    SURVEY
+    FINISHED
+}
+
+enum RegistrationStatus #EDE9FE {
+    PENDING
+    ACCEPTED
+    REJECTED
+}
+
+enum SurveyStatus #EDE9FE {
+    PENDING
+    SUBMITTED
+    SKIPPED
+}
+
+' Zaleznosci od enumow
+Meeting .right.> MeetingStatus
+Registration .down.> RegistrationStatus
+Survey .down.> SurveyStatus
+
+' Relacje logiczne przez identyfikatory
+Meeting "1" -- "0..*" Registration
+Meeting "1" -- "0..*" AnonymousParticipant
+Meeting "1" -- "0..*" Message
+Meeting "1" -- "0..*" Survey
+Meeting "1" -- "0..1" MeetingReport
+
+AnonymousParticipant "0..1" -right- "0..*" Message : autor
+AnonymousParticipant "1" -down- "0..1" Survey
+Message "0..1" <-- "0..*" Message : replyTo
+MeetingReport "0..1" o-- "0..*" Message
+
+' Wskazowki dla ukladu (niewidoczne)
+Registration -[hidden]right- AnonymousParticipant
+Survey -[hidden]right- MeetingReport
+
+legend bottom
+  <b>Etap 1 - zaimplementowana warstwa model</b>
+  Registration: e-mail, bez anonimowego ID.
+  AnonymousParticipant: losowe ID, hash tokenu, bez e-maila.
+  Message: authorId = null oznacza prowadzącego.
+  Survey: score = null oznacza brak oceny; 0 jest poprawne.
+  MeetingReport: wiadomości i zagregowane wyniki ankiet.
+  Relacje przez ID są logiczne, a nie referencjami obiektowymi.
+  Sygnatury metod pokazują typy parametrów bez ich nazw.
+endlegend
+@enduml

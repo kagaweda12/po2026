@@ -1,0 +1,45 @@
+@startuml
+
+title Dołączenie do spotkania
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 30
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam shadowing false
+skinparam sequenceArrowColor #334155
+skinparam sequenceLifeLineBorderColor #94A3B8
+hide footbox
+
+actor "Uczestnik" as Participant
+boundary "Panel WWW\nuczestnika" as GUI_P
+control "Serwer\nJava" as Server
+database "PostgreSQL" as DB
+
+Participant -> GUI_P : Dołącz do spotkania
+GUI_P -> Server : Otwórz połączenie WebSocket
+GUI_P -> Server : Uwierzytelnij sesję\n(ID spotkania, token)
+Server -> Server : Oblicz skrót tokenu
+Server -> DB : Sprawdź dostęp sesyjny\n(ID spotkania, skrót tokenu)
+DB --> Server : Stan, anonimowe ID,\nstatus dostępu lub błąd
+
+alt CHAT, ważny token i brak blokady
+    Server -> Server : Przypisz anonimowe ID\ndo połączenia
+    Server ->> GUI_P : Dostęp przyznany\n(anonimowe ID)
+    GUI_P --> Participant : Wyświetl czat\nParticipant + ID
+
+else Brak dostępu lub błąd
+    Server ->> GUI_P : Odmowa dołączenia
+    Server -> Server : Zamknij połączenie
+    GUI_P --> Participant : Wyświetl komunikat
+end
+
+note over Server, DB
+    Wyłącznie dane sesyjne.
+    Bez e-maila i ID zgłoszenia.
+end note
+
+@enduml

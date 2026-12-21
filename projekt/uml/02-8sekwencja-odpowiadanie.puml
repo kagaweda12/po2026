@@ -1,0 +1,57 @@
+@startuml
+
+title Odpowiadanie na pytanie
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 30
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam shadowing false
+skinparam sequenceArrowColor #334155
+skinparam sequenceLifeLineBorderColor #94A3B8
+hide footbox
+
+actor "Prowadzący" as Host
+boundary "Panel WWW\nprowadzącego" as GUI_H
+control "Serwer\nJava" as Server
+database "PostgreSQL" as DB
+
+note over GUI_H, Server
+    Autoryzowane połączenie WebSocket.
+end note
+
+Host -> GUI_H : Wybierz pytanie
+GUI_H --> Host : Pole odpowiedzi
+Host -> GUI_H : Wpisz i wyślij odpowiedź
+GUI_H ->> Server : WebSocket:\nID pytania, treść
+Server -> Server : Sprawdź uprawnienia,\nstan CHAT i treść
+
+break Brak dostępu lub błędne dane
+    Server ->> GUI_H : Odmowa wysłania
+    GUI_H --> Host : Wyświetl komunikat
+end
+
+note right of Server
+    Prowadzący bez limitu antyspamowego.
+end note
+
+Server -> DB : Zapisz odpowiedź\n[CHAT, pytanie z tego spotkania]
+DB --> Server : ID odpowiedzi lub błąd
+
+break Odmowa lub błąd zapisu
+    Server ->> GUI_H : Wysłanie nieudane
+    GUI_H --> Host : Wyświetl komunikat
+end
+
+ref over Server : Sekwencja 6\nRozesłanie wiadomości
+
+note over Server, DB
+    Autor: Prowadzący.
+    Odpowiedź powiązana z ID pytania.
+    Wyłącznie dane sesyjne.
+end note
+
+@enduml

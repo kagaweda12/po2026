@@ -1,0 +1,62 @@
+@startuml
+
+title Zadawanie anonimowego pytania
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 30
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam shadowing false
+skinparam sequenceArrowColor #334155
+skinparam sequenceLifeLineBorderColor #94A3B8
+hide footbox
+
+actor "Uczestnik" as Participant
+boundary "Panel WWW\nuczestnika" as GUI_P
+control "Serwer\nJava" as Server
+database "PostgreSQL" as DB
+
+note over GUI_P, Server
+    Autoryzowane połączenie WebSocket.
+end note
+
+Participant -> GUI_P : Wpisz pytanie i wyślij
+GUI_P ->> Server : WebSocket: treść pytania
+Server -> Server : Sprawdź dostęp, stan CHAT\ni poprawność treści
+
+break Brak dostępu lub błędne dane
+    Server ->> GUI_P : Odmowa wysłania
+    GUI_P --> Participant : Wyświetl komunikat
+end
+
+Server -> Server : Pobierz anonimowe ID\nz połączenia
+Server -> Server : Policz wiadomości z 60 s\n(łącznie z bieżącą)
+
+break Przekroczono limit (> 3)
+    Server -> Server : Zablokuj dostęp sesyjny
+    Server -> DB : Zapisz flagę spamu i blokadę
+    DB --> Server : Wynik zapisu
+    Server ->> GUI_P : Usunięcie za spam
+    Server -> Server : Zamknij połączenia uczestnika
+    GUI_P --> Participant : Wyświetl komunikat
+end
+
+Server -> DB : Zapisz pytanie\n(ID spotkania, ID autora, treść)\n[CHAT, brak blokady]
+DB --> Server : ID pytania lub błąd
+
+break Błąd zapisu
+    Server ->> GUI_P : Wysłanie nieudane
+    GUI_P --> Participant : Wyświetl komunikat
+end
+
+ref over Server : Sekwencja 6\nRozesłanie wiadomości
+
+note over Server, DB
+    Wyłącznie dane sesyjne.
+    Bez e-maila i ID zgłoszenia.
+end note
+
+@enduml

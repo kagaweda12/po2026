@@ -1,0 +1,59 @@
+@startuml
+
+title Rejestracja uczestnika
+
+actor "Uczestnik" as Participant
+boundary "Panel WWW uczestnika" as GUI
+control "Serwer webowy (Java)" as Server
+database "PostgreSQL" as DB
+
+Participant -> GUI : Otwórz otrzymany link
+GUI -> Server : Pobierz stronę spotkania (ID)
+Server -> DB : Pobierz dane i stan spotkania
+DB --> Server : Dane i stan lub brak spotkania
+
+alt Spotkanie istnieje i rejestracja jest otwarta
+
+    Server --> GUI : Formularz rejestracji
+    GUI --> Participant : Wyświetl formularz
+    Participant -> GUI : Podaj e-mail i zatwierdź
+    GUI -> Server : Zgłoszenie (ID spotkania, e-mail)
+    Server -> Server : Sprawdź format i dozwoloną domenę e-maila
+
+    alt Poprawny adres e-mail
+
+        Server -> DB : Zapisz zgłoszenie\n(ID spotkania, e-mail, PENDING)\n[REGISTRATION, brak duplikatu]
+
+        alt Zapis udany
+            DB --> Server : Zgłoszenie zapisane
+            Server --> GUI : Potwierdzenie rejestracji
+            GUI --> Participant : Oczekuj na akceptację
+
+        else Rejestracja zamknięta, duplikat lub błąd zapisu
+            DB --> Server : Odmowa lub błąd
+            Server --> GUI : Rejestracja nieudana
+            GUI --> Participant : Wyświetl komunikat
+        end
+
+    else Niepoprawny adres e-mail
+        Server --> GUI : Odrzucono zgłoszenie
+        GUI --> Participant : Wyświetl komunikat o błędzie
+    end
+
+else Nieprawidłowy link lub rejestracja zamknięta
+    Server --> GUI : Rejestracja niedostępna
+    GUI --> Participant : Wyświetl komunikat
+end
+
+note right of DB
+    Dane wyłącznie w domenie rejestracyjnej.
+    Brak powiązania z anonimowym ID sesji.
+end note
+' Dozwolone domeny:
+' @student.agh.edu.pl
+' @agh.edu.pl
+
+' Opcjonalna weryfikacja e-maila kodem jednorazowym.
+' Szczegóły do ustalenia podczas implementacji.
+
+@enduml

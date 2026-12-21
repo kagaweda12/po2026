@@ -1,0 +1,65 @@
+@startuml
+
+title Czytanie wiadomości
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 30
+skinparam ParticipantPadding 8
+skinparam BoxPadding 8
+skinparam shadowing false
+skinparam sequenceArrowColor #334155
+skinparam sequenceLifeLineBorderColor #94A3B8
+hide footbox
+
+actor "Prowadzący /\nUczestnik" as Reader
+boundary "Panel WWW" as GUI
+control "Serwer\nJava" as Server
+database "PostgreSQL" as DB
+
+note over GUI, Server
+    Autoryzowane połączenie WebSocket.
+end note
+
+Reader -> GUI : Otwórz widok czatu
+GUI -> Server : Pobierz historię czatu
+Server -> Server : Sprawdź dostęp i stan
+
+break Brak dostępu lub stan inny niż CHAT
+    Server --> GUI : Odmowa dostępu
+    GUI --> Reader : Wyświetl komunikat
+end
+
+Server -> DB : Pobierz wiadomości\nz danego spotkania
+DB --> Server : Historia lub błąd
+
+alt Odczyt udany
+    Server --> GUI : Historia anonimowa\nz ID wiadomości i pytań
+    GUI --> Reader : Wyświetl wiadomości
+else Błąd odczytu
+    Server --> GUI : Historia niedostępna
+    GUI --> Reader : Wyświetl komunikat
+end
+
+loop Gdy CHAT i odbiorca ma dostęp
+    Server -> Server : Nowa zatwierdzona wiadomość
+    Server -> Server : Sprawdź dostęp odbiorcy
+
+    opt Dostęp nadal ważny i stan CHAT
+        Server ->> GUI : WebSocket: ID wiadomości,\nautor, treść,\nID pytania (opcjonalnie)
+        GUI -> GUI : Dodaj wiadomość do czatu
+        GUI --> Reader : Wyświetl wiadomość
+    end
+end
+
+Server -> Server : Zakończ rozsyłanie\ndo tego odbiorcy
+
+note over Server, DB
+    Tylko dane sesyjne.
+    Autor: Participant + ID lub Prowadzący.
+    Bez danych rejestracyjnych i tokenów.
+end note
+
+@enduml
