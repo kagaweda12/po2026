@@ -64,7 +64,7 @@ Kamil Pałka, Aleksander Nowakowski
 26) Silnik Przygodówki Tekstowej (Interactive Fiction Engine): Parser komend, stan świata, ekwipunek gracza i wczytywanie scenariuszy z plików konfiguracyjnych.
 
 27) Symulator Zarządzania Drużyną Sportową (Manager): Skład zawodników o statystykach, budżet transferowy, plan meczów i symulacja wyników na podstawie atrybutów.
-
+Zbigniew Staśko.
 28) Gra Karciana Deckbuilding (np. w stylu Dominion): Budowanie talii w trakcie gry, fazy tur, efekty kart wzajemnie na siebie oddziałujące.
 Bartosz Myśliwiec, Przemysław Pakuła
 29) System Generowania Losowych Lochów (Procedural Dungeon Generator): Algorytm generujący połączone pomieszczenia i korytarze, rozmieszczenie przeciwników/skarbów według reguł.
@@ -123,5 +123,7 @@ Andrzej Klimek, Cristian Święs
 Jakub Gut, Szymon Mordziński
 55) Symulator Kawiarni: Model obsługi zróżnicowanych profili klientów, komponowania napojów, zużycia składników i strategii pracy baristów w godzinach szczytu.
 Karolina Waga, Aleksandra Matus
-
+Artificial life simulator - symulacja życia i ewolucji 2d Piotr Misiaszek
 System do prowadzenia ligi bowlingowej DMP (scoring, terminarz, tabele, statystyki) - Patryk Antosiak, Aleksandra Mierzejewska
+56) System Matchmakingu i Rankingu ELO: Kolejka graczy solo oraz party, dobieranie zbalansowanych drużyn 5v5, symulacja meczów na podstawie danych graczy z pliku CSV oraz aktualizacja rankingu i historii rozgrywek.
+Szymon Konik, Filip Słowik.
