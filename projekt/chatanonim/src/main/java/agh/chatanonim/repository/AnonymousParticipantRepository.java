@@ -76,4 +76,24 @@ public class AnonymousParticipantRepository {
                 """;
         jdbcTemplate.update(sql, meetingId, anonymousId);
     }
+    // Proba zapisania uczestnika bez naruszania unikalnosci
+    public boolean saveIfAbsent(AnonymousParticipant participant) {
+
+        String sql = """
+            INSERT INTO session.anonymous_participant
+            (meeting_id, anonymous_id, token_hash, blocked)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT DO NOTHING
+            """;
+
+        int rows = jdbcTemplate.update(
+                sql,
+                participant.getMeetingId(),
+                participant.getAnonymousId(),
+                participant.getTokenHash(),
+                participant.isBlocked()
+        );
+
+        return rows == 1;
+    }
 }
