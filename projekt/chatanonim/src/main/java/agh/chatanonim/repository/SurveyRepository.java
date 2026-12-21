@@ -42,13 +42,17 @@ public class SurveyRepository {
         );
     }
 
-    public void update(Survey survey) {
+    public boolean update(Survey survey) {
+
         String sql = """
-                UPDATE session.survey
-                SET score = ?, comment = ?, status = ?
-                WHERE meeting_id = ? AND anonymous_id = ?
-                """;
-        jdbcTemplate.update(
+            UPDATE session.survey
+            SET score = ?, comment = ?, status = ?
+            WHERE meeting_id = ?
+              AND anonymous_id = ?
+              AND status = 'PENDING'
+            """;
+
+        int rows = jdbcTemplate.update(
                 sql,
                 survey.getScore(),
                 survey.getComment(),
@@ -56,6 +60,8 @@ public class SurveyRepository {
                 survey.getMeetingId(),
                 survey.getAnonymousId()
         );
+
+        return rows == 1;
     }
 
     public Optional<Survey> findByMeetingIdAndAnonymousId(UUID meetingId, int anonymousId) {
