@@ -31,7 +31,7 @@ class DatabaseConnectionTest {
                 Long.class
         );
 
-        assertEquals("chatanonim", database);
+        assertEquals("chatanonim_test", database);
         assertEquals("chatanonim_app", user);
         assertNotNull(meetings);
 

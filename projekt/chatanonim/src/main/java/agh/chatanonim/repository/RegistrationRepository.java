@@ -86,4 +86,13 @@ public class RegistrationRepository {
                 """;
         jdbcTemplate.update(sql, status.name(), id);
     }
+    public int deleteByMeetingId(UUID meetingId) {
+
+        String sql = """
+            DELETE FROM registration.registration
+            WHERE meeting_id = ?
+            """;
+
+        return jdbcTemplate.update(sql, meetingId);
+    }
 }

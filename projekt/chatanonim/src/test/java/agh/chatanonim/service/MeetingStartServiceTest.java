@@ -1,0 +1,410 @@
+package agh.chatanonim.service;
+
+import agh.chatanonim.model.Meeting;
+import agh.chatanonim.model.MeetingStatus;
+import agh.chatanonim.model.Registration;
+import agh.chatanonim.model.RegistrationStatus;
+import agh.chatanonim.repository.AnonymousParticipantRepository;
+import agh.chatanonim.repository.MeetingRepository;
+import agh.chatanonim.repository.RegistrationRepository;
+
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@Transactional
+@Import(MeetingStartServiceTest.TestConfig.class)
+class MeetingStartServiceTest {
+
+    @Autowired
+    private MeetingStartService meetingStartService;
+
+    @Autowired
+    private MeetingRepository meetingRepository;
+
+    @Autowired
+    private RegistrationRepository registrationRepository;
+
+    @Autowired
+    private AnonymousParticipantRepository anonymousParticipantRepository;
+
+    @Autowired
+    private TestTokenDeliveryService tokenDeliveryService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private UUID hostId;
+    private Meeting meeting;
+    //poinformowanie springa ze korzysta z symulatora poczty
+    @TestConfiguration
+    static class TestConfig {
+
+        @Bean
+        @Primary
+        TestTokenDeliveryService tokenDeliveryService() {
+            return new TestTokenDeliveryService();
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+
+        tokenDeliveryService.reset();
+
+        hostId = UUID.randomUUID();
+
+        meeting = new Meeting("Spotkanie testowe", hostId);
+
+        meetingRepository.save(meeting);
+    }
+
+    private void addAcceptedRegistration(String email) {
+
+        Registration registration = new Registration(
+                meeting.getId(), email
+        );
+
+        registrationRepository.save(registration);
+
+        registrationRepository.updateStatus(
+                registration.getId(),
+                RegistrationStatus.ACCEPTED
+        );
+    }
+
+    @Test
+    void shouldStartMeetingSuccessfully() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+
+        meetingStartService.startMeeting(
+                meeting.getId(), hostId
+        );
+
+        Meeting updatedMeeting = meetingRepository
+                .findById(meeting.getId())
+                .orElseThrow();
+
+        assertEquals(
+                MeetingStatus.CHAT,
+                updatedMeeting.getStatus()
+        );
+    }
+
+    @Test
+    void shouldDeleteAllRegistrationsAfterMeetingStarts() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+
+        Registration pending = new Registration(
+                meeting.getId(),
+                "student2@student.agh.edu.pl"
+        );
+
+        registrationRepository.save(pending);
+
+        Registration rejected = new Registration(
+                meeting.getId(),
+                "student3@student.agh.edu.pl"
+        );
+
+        registrationRepository.save(rejected);
+
+        registrationRepository.updateStatus(
+                rejected.getId(),
+                RegistrationStatus.REJECTED
+        );
+
+        meetingStartService.startMeeting(
+                meeting.getId(), hostId
+        );
+
+        assertTrue(registrationRepository
+                .findByMeetingId(meeting.getId())
+                .isEmpty());
+    }
+
+    @Test
+    void shouldCreateAnonymousParticipants() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+        addAcceptedRegistration("student2@student.agh.edu.pl");
+
+        meetingStartService.startMeeting(
+                meeting.getId(), hostId
+        );
+
+        assertEquals(
+                2,
+                anonymousParticipantRepository
+                        .findByMeetingId(meeting.getId())
+                        .size()
+        );
+    }
+
+    @Test
+    void shouldSendDifferentTokensToParticipants() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+        addAcceptedRegistration("student2@student.agh.edu.pl");
+
+        meetingStartService.startMeeting(
+                meeting.getId(), hostId
+        );
+
+        var sentTokens = tokenDeliveryService.getSentTokens();
+
+        assertEquals(2, sentTokens.size());
+
+        assertNotEquals(
+                sentTokens.get(0).token(),
+                sentTokens.get(1).token()
+        );
+
+        assertNotEquals(
+                sentTokens.get(0).email(),
+                sentTokens.get(1).email()
+        );
+
+        assertEquals(meeting.getId(), sentTokens.get(0).meetingId());
+        assertEquals(meeting.getId(), sentTokens.get(1).meetingId());
+    }
+
+    @Test
+    void shouldSendTokensOnlyToAcceptedParticipants() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+
+        Registration pending = new Registration(
+                meeting.getId(),
+                "student2@student.agh.edu.pl"
+        );
+
+        registrationRepository.save(pending);
+
+        Registration rejected = new Registration(
+                meeting.getId(),
+                "student3@student.agh.edu.pl"
+        );
+
+        registrationRepository.save(rejected);
+
+        registrationRepository.updateStatus(
+                rejected.getId(),
+                RegistrationStatus.REJECTED
+        );
+
+        meetingStartService.startMeeting(
+                meeting.getId(), hostId
+        );
+
+        assertEquals(
+                1,
+                tokenDeliveryService.getSentTokens().size()
+        );
+
+        assertEquals(
+                "student1@student.agh.edu.pl",
+                tokenDeliveryService.getSentTokens().get(0).email()
+        );
+
+        assertEquals(
+                1,
+                anonymousParticipantRepository
+                        .findByMeetingId(meeting.getId())
+                        .size()
+        );
+    }
+    @Test
+    //rozpoczecie spotkania przez obca osobe
+    void shouldNotAllowAnotherHostToStartMeeting() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+
+        UUID anotherHostId = UUID.randomUUID();
+
+        assertThrows(SecurityException.class, () ->
+                meetingStartService.startMeeting(
+                        meeting.getId(), anotherHostId
+                )
+        );
+
+        assertTrue(tokenDeliveryService.getSentTokens().isEmpty());
+
+        assertEquals(
+                1,
+                registrationRepository
+                        .findByMeetingId(meeting.getId()).size()
+        );
+
+        assertEquals(
+                MeetingStatus.REGISTRATION,
+                meetingRepository.findById(meeting.getId())
+                        .orElseThrow().getStatus()
+        );
+    }
+    // proba rozpoczecia nieistniejeacego spotkania
+    @Test
+    void shouldNotStartNonExistingMeeting() {
+
+        UUID nonExistingMeetingId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                meetingStartService.startMeeting(
+                        nonExistingMeetingId, hostId
+                )
+        );
+
+        assertTrue(tokenDeliveryService.getSentTokens().isEmpty());
+    }
+    @Test
+    //proba ponownego rozpoczecia spotkania
+    void shouldNotStartMeetingTwice() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+
+        meetingStartService.startMeeting(
+                meeting.getId(), hostId
+        );
+
+        assertThrows(IllegalStateException.class, () ->
+                meetingStartService.startMeeting(
+                        meeting.getId(), hostId
+                )
+        );
+
+        assertEquals(
+                1,
+                tokenDeliveryService.getSentTokens().size()
+        );
+
+        assertEquals(
+                1,
+                anonymousParticipantRepository
+                        .findByMeetingId(meeting.getId()).size()
+        );
+
+        assertEquals(
+                MeetingStatus.CHAT,
+                meetingRepository.findById(meeting.getId())
+                        .orElseThrow().getStatus()
+        );
+    }
+    @Test
+    void shouldNotStartMeetingWithoutAcceptedParticipants() {
+
+        Registration pending = new Registration(
+                meeting.getId(),
+                "student1@student.agh.edu.pl"
+        );
+
+        registrationRepository.save(pending);
+
+        assertThrows(IllegalStateException.class, () ->
+                meetingStartService.startMeeting(
+                        meeting.getId(), hostId
+                )
+        );
+
+        assertTrue(tokenDeliveryService.getSentTokens().isEmpty());
+
+        assertTrue(anonymousParticipantRepository
+                .findByMeetingId(meeting.getId()).isEmpty());
+
+        assertEquals(
+                1,
+                registrationRepository
+                        .findByMeetingId(meeting.getId()).size()
+        );
+
+        assertEquals(
+                MeetingStatus.REGISTRATION,
+                meetingRepository.findById(meeting.getId())
+                        .orElseThrow().getStatus()
+        );
+    }
+    @Test
+    void shouldStopSendingTokensWhenDeliveryFails() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+        addAcceptedRegistration("student2@student.agh.edu.pl");
+        addAcceptedRegistration("student3@student.agh.edu.pl");
+
+        // Symulacja awarii przy drugiej próbie wysyłania
+        tokenDeliveryService.failAtAttempt(2);
+
+        // Próba rozpoczęcia spotkania
+        assertThrows(TokenDeliveryException.class, () ->
+                meetingStartService.startMeeting(
+                        meeting.getId(), hostId
+                )
+        );
+
+        // Tylko jedna wiadomość została wysłana
+        assertEquals(
+                1,
+                tokenDeliveryService.getSentTokens().size()
+        );
+
+        // Wszystkie zgłoszenia nadal istnieją
+        assertEquals(
+                3,
+                registrationRepository
+                        .findByMeetingId(meeting.getId()).size()
+        );
+
+        // Spotkanie nadal znajduje się w fazie rejestracji
+        assertEquals(
+                MeetingStatus.REGISTRATION,
+                meetingRepository.findById(meeting.getId())
+                        .orElseThrow().getStatus()
+        );
+    }
+    @Test
+    void shouldMarkTransactionForRollbackWhenDeliveryFails() {
+
+        addAcceptedRegistration("student1@student.agh.edu.pl");
+        addAcceptedRegistration("student2@student.agh.edu.pl");
+        addAcceptedRegistration("student3@student.agh.edu.pl");
+
+        tokenDeliveryService.failAtAttempt(2);
+
+        TransactionTemplate transactionTemplate =
+                new TransactionTemplate(transactionManager);
+
+        transactionTemplate.executeWithoutResult(status -> {
+
+            assertThrows(TokenDeliveryException.class, () ->
+                    meetingStartService.startMeeting(
+                            meeting.getId(), hostId
+                    )
+            );
+
+            assertTrue(status.isRollbackOnly());
+
+            // Zapobiega próbie zatwierdzenia nieudanej transakcji
+            status.setRollbackOnly();
+        });
+
+        assertEquals(
+                1,
+                tokenDeliveryService.getSentTokens().size()
+        );
+    }
+}
