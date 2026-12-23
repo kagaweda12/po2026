@@ -49,6 +49,12 @@ class MeetingStartServiceTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @Autowired
+    private RegistrationService registrationService;
+
+    @Autowired
+    private AnonymousParticipantService participantService;
+
     private UUID hostId;
     private Meeting meeting;
     //poinformowanie springa ze korzysta z symulatora poczty
@@ -406,5 +412,94 @@ class MeetingStartServiceTest {
                 1,
                 tokenDeliveryService.getSentTokens().size()
         );
+    }
+    // Kompletny proces anonimizacji uczestników
+    @Test
+    void shouldAnonymizeParticipantsAfterMeetingStart() {
+
+        UUID meetingId = meeting.getId();
+
+        // Rejestracja trzech studentów
+        Registration first = registrationService.register(
+                meetingId, "student1@student.agh.edu.pl");
+
+        Registration second = registrationService.register(
+                meetingId, "student2@student.agh.edu.pl");
+
+        Registration third = registrationService.register(
+                meetingId, "student3@student.agh.edu.pl");
+
+        // Akceptacja dwóch studentów
+        registrationService.acceptRegistration(
+                meetingId, first.getId(), hostId);
+
+        registrationService.acceptRegistration(
+                meetingId, second.getId(), hostId);
+
+        // Odrzucenie trzeciego studenta
+        registrationService.rejectRegistration(
+                meetingId, third.getId(), hostId);
+
+        // Sprawdzenie liczby zgłoszeń przed startem
+        assertEquals(
+                3,
+                registrationService
+                        .getRegistrations(meetingId, hostId).size()
+        );
+
+        // Rozpoczęcie spotkania
+        meetingStartService.startMeeting(meetingId, hostId);
+
+        // Usunięcie wszystkich danych rejestracyjnych
+        assertTrue(
+                registrationRepository
+                        .findByMeetingId(meetingId).isEmpty()
+        );
+
+        // Sprawdzenie liczby anonimowych uczestników
+        assertEquals(
+                2,
+                anonymousParticipantRepository
+                        .findByMeetingId(meetingId).size()
+        );
+
+        // Sprawdzenie liczby wysłanych tokenów
+        var sentTokens = tokenDeliveryService.getSentTokens();
+
+        assertEquals(2, sentTokens.size());
+
+        // Sprawdzenie, czy tokeny otrzymały właściwe osoby
+        assertEquals(
+                java.util.Set.of(first.getEmail(), second.getEmail()),
+                java.util.Set.of(
+                        sentTokens.get(0).email(),
+                        sentTokens.get(1).email()
+                )
+        );
+
+        // Uwierzytelnienie obu uczestników
+        int firstAnonymousId =
+                participantService.authenticateParticipant(
+                        meetingId, sentTokens.get(0).token());
+
+        int secondAnonymousId =
+                participantService.authenticateParticipant(
+                        meetingId, sentTokens.get(1).token());
+
+        // Uczestnicy muszą posiadać różne anonimowe ID
+        assertNotEquals(firstAnonymousId, secondAnonymousId);
+
+        // Sprawdzenie zakresu anonimowych ID
+        assertTrue(firstAnonymousId >= 1000
+                && firstAnonymousId <= 9999);
+
+        assertTrue(secondAnonymousId >= 1000
+                && secondAnonymousId <= 9999);
+
+        // Prowadzący nie może już pobrać listy zgłoszeń
+        assertThrows(IllegalStateException.class, () -> {
+            registrationService.getRegistrations(
+                    meetingId, hostId);
+        });
     }
 }

@@ -12,7 +12,7 @@ public class TestTokenDeliveryService implements TokenDeliveryService {
     private int failureAtAttempt = -1;
 
     @Override
-    public void sendToken(String email, UUID meetingId, String token) {
+    public synchronized void sendToken(String email, UUID meetingId, String token) {
 
         attempts++;
 
@@ -25,15 +25,15 @@ public class TestTokenDeliveryService implements TokenDeliveryService {
         sentTokens.add(new SentToken(email, meetingId, token));
     }
 
-    public List<SentToken> getSentTokens() {
+    public synchronized List<SentToken> getSentTokens() {
         return List.copyOf(sentTokens);
     }
 
-    public void failAtAttempt(int attempt) {
+    public synchronized void failAtAttempt(int attempt) {
         this.failureAtAttempt = attempt;
     }
 
-    public void reset() {
+    public synchronized void reset() {
         sentTokens.clear();
         attempts = 0;
         failureAtAttempt = -1;
