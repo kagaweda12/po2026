@@ -1,0 +1,67 @@
+@startuml
+skinparam preserveAspectRatio xMidYMid meet
+skinparam svgDimensionStyle false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam titleFontSize 21
+skinparam shadowing false
+skinparam ArrowColor #335574
+skinparam defaultFontColor #142F48
+title ChatAnonim   /   Usługi etapu 3
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #EAF3FF
+skinparam classBorderColor #436588
+skinparam nodesep 30
+skinparam ranksep 44
+class "RegistrationService" as R {
++register()
++getRegistrations()
++acceptRegistration()
++rejectRegistration()
+}
+class "MeetingService" as M {
++createMeeting()
++getMeetingById()
++getMeetingsByHostId()
++validateHost()
+~changeStatus()
+}
+class "MeetingStartService" as S #B8EFE4 {
++startMeeting()
+}
+class "AnonymousParticipantService" as A {
+~createParticipant()
++authenticateParticipant()
+~blockParticipant()
+}
+class "TokenService" as T {
++generateToken()
++hashToken()
++isValidTokenFormat()
+}
+interface "TokenDeliveryService" as D #FFF0CF {
++sendToken()
+}
+class "TestTokenDeliveryService" as F <<test>> #FFF7E6
+class "MeetingRepository" as MR #ECEFF5
+class "RegistrationRepository" as RR #ECEFF5
+class "AnonymousParticipantRepository" as AR #ECEFF5
+R --> M
+R --> RR
+R --> MR
+S --> RR
+S --> MR
+S --> A
+S --> D
+D <|.. F
+A --> MR
+A --> AR
+A --> T
+M --> MR
+legend bottom
+  + publiczna     ~ pakietowa     |     Pominięto parametry metod.
+  Szare pola oznaczają repozytoria. Wysyłkę symuluje klasa testowa.
+endlegend
+@enduml

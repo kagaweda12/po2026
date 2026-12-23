@@ -1,110 +1,83 @@
 # ChatAnonim
 
-Aplikacja webowa klient–serwer do prowadzenia anonimowych spotkań w formie czatu. Prowadzący akceptuje uczestników przed rozpoczęciem spotkania. Docelowo podczas czatu i ankiety uczestnicy występują pod losowymi identyfikatorami, a po pobraniu raportu i potwierdzeniu jego odbioru system usuwa dane zakończonego spotkania.
+ChatAnonim to aplikacja klient–serwer do prowadzenia anonimowych spotkań. Prowadzący zatwierdza zgłoszenia przed startem. W trakcie czatu ma widzieć jedynie pseudonim i losowy numer uczestnika.
 
-## Aktualny stan – etap 1 z 8
+## Etap 3 z 8 — rejestracja i anonimowy dostęp
 
-Zrealizowano konfigurację Maven i Spring Boot, model domenowy, schemat PostgreSQL, role i połączenie JDBC. Na komputerze autora zaliczono 19 testów Java oraz 7 grup testów SQL. Repozytoria, właściwa logika rejestracji, anonimizacji, czatu, ankiet, raportów i automatycznego usuwania danych pozostają do implementacji.
+Serwer korzysta z Javy 21, Spring Boot 4.2.0, Spring JDBC i PostgreSQL. Repozytoria obsługują spotkania, zgłoszenia, anonimowych uczestników, wiadomości i ankiety.
 
-## Technologie
+**Wysyłka tokenów działa obecnie w testach.** TestTokenDeliveryService symuluje dostarczenie wiadomości. Bez implementacji TokenDeliveryService w aplikacji próba rozpoczęcia spotkania z zaakceptowanymi uczestnikami kończy się wyjątkiem. Uruchomienie serwera nie wystarcza do wysłania zaproszeń.
 
-- Java 21 (docelowa wersja w pom.xml), lokalne środowisko JDK 27.
-- Spring Boot 4.2.0, Maven Wrapper, JUnit 5.
-- PostgreSQL 18.7 (środowisko autora), pgAdmin 4.
-- Spring JDBC / JdbcTemplate, sterownik PostgreSQL JDBC.
-- PlantUML; planowany frontend HTML/CSS/JavaScript i komunikacja HTTP(S)/WebSocket.
+### Jak rozpoczyna się spotkanie
 
-## Struktura
+1. Prowadzący tworzy spotkanie w stanie `REGISTRATION`. Uczestnicy zgłaszają adresy w domenach `agh.edu.pl` lub `student.agh.edu.pl`. Serwer sprawdza format i domenę. Potwierdzenie własności skrzynki wymaga osobnego mechanizmu.
+2. Prowadzący akceptuje lub odrzuca zgłoszenia. Przy starcie `MeetingStartService` blokuje wiersz spotkania na czas transakcji i sprawdza identyfikator prowadzącego, status, obecność zaakceptowanych zgłoszeń i dostępność wysyłki.
+3. Serwer losuje kolejność zaakceptowanych zgłoszeń. Każdy uczestnik otrzymuje losowy numer unikalny w spotkaniu i token dostępu. W tabeli uczestników serwer zapisuje skrót tokenu.
+4. Po wszystkich wywołaniach wysyłki zakończonych bez wyjątku serwer usuwa wszystkie zgłoszenia tego spotkania, także odrzucone i oczekujące. Zmienia status na `CHAT` i zatwierdza transakcję. Rejestracja jest zamknięta.
 
-```text
-po2026/
-├── lab/
-└── projekt/
-    ├── chatanonim/
-    │   ├── pom.xml
-    │   ├── mvnw.cmd
-    │   └── src/
-    │       ├── main/
-    │       │   ├── java/agh/chatanonim/
-    │       │   │   ├── model/
-    │       │   │   ├── repository/
-    │       │   │   ├── service/
-    │       │   │   ├── web/
-    │       │   │   └── ChatanonimApplication.java
-    │       │   └── resources/application.properties
-    │       └── test/java/agh/chatanonim/
-    ├── database/
-    │   ├── 01-schema.sql
-    │   ├── 02-tests.sql
-    │   ├── 03-cleanup.sql
-    │   └── 04-permissions.sql
-    ├── uml/
-    └── README.md
+Błąd wysyłki wycofuje zmiany w bazie. Zgłoszenia pozostają dostępne do ponownej próby. Prowadzący musi ponownie uruchomić start. Wycofanie transakcji nie cofnie już wysłanych e-maili. Tokeny z wycofanej próby nie mają ważnego wpisu w bazie.
+
+## Struktura projektu
+
+- [chatanonim](chatanonim/) — moduł Maven, kod serwera i testy.
+- [database](database/) — schemat, uprawnienia, testy SQL i ustawienia prywatności.
+- [uml](uml/) — diagramy PlantUML, w tym diagram usług i sekwencja rozpoczęcia spotkania.
+
+## Pierwsza konfiguracja PostgreSQL
+
+Poniższe kroki dotyczą nowej instalacji. W pgAdmin jako administrator wykonaj każde polecenie osobno w bazie administracyjnej.
+
+```sql
+CREATE DATABASE chatanonim;
+CREATE DATABASE chatanonim_test;
 ```
 
-Pakiety repository, service i web przygotowano do dalszej implementacji; Git nie przechowuje pustych katalogów.
-
-## Konfiguracja bazy
-
-1. Zainstaluj PostgreSQL i pgAdmin. Domyślny port to 5432.
-2. Jako administrator postgres, w bazie postgres, wykonaj osobno:
+1. W każdej z nowych baz wykonaj [01-schema.sql](database/01-schema.sql).
+2. W bazie `chatanonim` wykonaj [04-permissions.sql](database/04-permissions.sql). Ustaw hasło roli `chatanonim_app` w pgAdmin w ustawieniach roli. Rola jest wspólna dla baz w tej samej instancji PostgreSQL.
+3. W bazie `chatanonim_test` wykonaj poniższe polecenie, a następnie fragment skryptu 04 od `GRANT USAGE ON SCHEMA core, registration, session` do końca. Pomiń tworzenie roli i nadanie połączenia do bazy głównej.
 
    ```sql
-   CREATE DATABASE chatanonim;
+   GRANT CONNECT ON DATABASE chatanonim_test TO chatanonim_app;
    ```
 
-3. W Query Tool nowej bazy chatanonim wykonaj `database/01-schema.sql`, a następnie `database/04-permissions.sql`. Skrypty są przeznaczone do pierwszej konfiguracji.
-4. W pgAdmin ustaw własne hasło roli chatanonim_app: Login/Group Roles → chatanonim_app → Properties → Definition. Nie zapisuj hasła w Git.
+4. Wyłącznie w bazie `chatanonim_test` wykonaj [05-test-cleanup.sql](database/05-test-cleanup.sql). Funkcja usuwa dane pomocnicze z testu wycofania transakcji.
+5. Wykonaj raz [06-privacy-settings.sql](database/06-privacy-settings.sql) dla obu baz. Ustawienia obowiązują dla nowych połączeń roli aplikacji.
 
-| Schemat | Tabela | Dane |
-|---|---|---|
-| core | meeting | Spotkania |
-| registration | registration | E-maile i zgłoszenia |
-| session | anonymous_participant | Losowe ID, hashe tokenów, blokady |
-| session | message | Pytania i odpowiedzi |
-| session | survey | Oceny, komentarze i statusy ankiet |
+Spring nie tworzy tabel automatycznie. Skrypt `03-cleanup.sql` służy do usuwania starych danych demonstracyjnych. Pomiń go podczas instalacji.
 
-Raport ma być generowany na żądanie, bez osobnej tabeli. Dane rejestracyjne i sesyjne nie mają bezpośredniego klucza obcego między domenami. Rola aplikacji ma uprawnienia CRUD do istniejących tabel, ale nie jest administratorem ani ich właścicielem.
+## Testy i uruchomienie w PowerShell
 
-## Uruchomienie (Windows / PowerShell)
-
-Wymagany jest działający lokalny PostgreSQL i odpowiedni JDK. Docelowy poziom kompilacji to Java 21; nie potwierdzono jeszcze osobnego uruchomienia na JDK 21.
-
-Z katalogu `po2026/projekt/chatanonim` wykonaj:
+Otwórz terminal w katalogu `po2026/projekt/chatanonim`. Upewnij się, że PostgreSQL działa lokalnie na porcie 5432. Podaj hasło roli aplikacji tylko dla bieżącej sesji terminala.
 
 ```powershell
-$secret = Read-Host "Haslo PostgreSQL" -AsSecureString
+$secret = Read-Host "Hasło PostgreSQL" -AsSecureString
 $env:CHATANONIM_DB_PASSWORD = [System.Net.NetworkCredential]::new("", $secret).Password
+.\mvnw.cmd clean test
+```
+
+Profil `test` wskazuje na `chatanonim_test` i sprawdza nazwę bazy przy otwieraniu połączenia. Oczekiwany wynik Maven to `BUILD SUCCESS`. Testy SQL z [02-tests.sql](database/02-tests.sql) można wykonać osobno w bazie testowej jako administrator. Skrypt kończy się wycofaniem transakcji.
+
+Aby uruchomić serwer w tej samej sesji, wykonaj poniższe polecenie.
+
+```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-Alternatywnie uruchom w IntelliJ klasę `agh.chatanonim.ChatanonimApplication` z modułu `chatanonim`, ustawiając lokalną zmienną środowiskową `CHATANONIM_DB_PASSWORD`. Nie zapisuj konfiguracji z hasłem jako współdzielonego pliku projektu.
-
-Serwer działa pod `127.0.0.1:8080`, baza pod `jdbc:postgresql://localhost:5432/chatanonim`. Na etapie 1 odpowiedź HTTP 404 dla `/` jest oczekiwana. Dostęp z innych komputerów i HTTPS/WSS będą konfigurowane później.
-
-## Testowanie
-
-SQL: wykonaj cały `database/02-tests.sql` w bazie chatanonim jako postgres. Skrypt przełącza się na rolę aplikacji, tworzy niezależne dane testowe i wycofuje je przez ROLLBACK. Po nieoczekiwanym błędzie wykonaj ROLLBACK w tej samej sesji.
-
-Java: ustaw zmienną hasła jak wyżej, następnie wykonaj w terminalu:
-
-```powershell
-.\mvnw.cmd test
-```
-
-Test DatabaseConnectionTest wymaga działającej bazy i odczytuje dane bez ich zmiany. Po zakończeniu pracy w terminalu usuń zmienną:
+Serwer nasłuchuje na `127.0.0.1:8080` i korzysta z bazy `chatanonim`. Po zatrzymaniu serwera klawiszami Ctrl+C usuń zmienne.
 
 ```powershell
 Remove-Item Env:CHATANONIM_DB_PASSWORD
 Remove-Variable secret
 ```
 
-`03-cleanup.sql` służy wyłącznie do jednorazowego usuwania starych danych demonstracyjnych autora. Nie wykonuj go na nowej ani produkcyjnej bazie. Domyślny UUID w skrypcie powinien pozostać zerowy. W razie użycia na właściwych danych testowych skrypt wymaga ręcznego COMMIT po sprawdzeniu wyniku albo ROLLBACK.
+## Granice anonimowości
 
-## Anonimowość i dalsze prace
+Schemat `core` przechowuje spotkania. Schemat `registration` zawiera adresy e-mail, a `session` zawiera anonimowych uczestników, wiadomości i ankiety. Obie domeny wskazują na spotkanie. Baza nie przechowuje bezpośredniego powiązania adresu z numerem uczestnika.
 
-Docelowa anonimowość dotyczy prowadzącego korzystającego z panelu WWW, nie administratora infrastruktury. Podział schematów i brak bezpośredniego mapowania stanowią fundament, lecz nie gwarantują anonimowości całego systemu. Rola backendu ma dostęp do obu domen. Do wykonania pozostaje bezpieczne wydawanie tokenów, usuwanie mapowania tożsamości przed czatem, autoryzacja HTTP i WebSocket, ochrona logów i testy wycieków. Mała liczba uczestników, korelacja zdarzeń oraz ujawnianie tożsamości w treści wiadomości mogą ograniczyć anonimowość.
+Rola aplikacji może odczytywać i dodawać rekordy w pięciu tabelach. Może zmieniać wybrane pola i usuwać zgłoszenia. Prowadzący nie powinien otrzymać danych logowania tej roli.
 
-Po potwierdzeniu odbioru raportu przez uprawnionego prowadzącego system ma usuwać dane tylko wskazanego zakończonego spotkania w jednej transakcji: survey → message → anonymous_participant → registration → meeting. SQL tego procesu przetestowano; automatyzacja w Javie pozostaje do realizacji. DELETE nie oznacza natychmiastowego fizycznego usunięcia kopii w WAL, logach lub backupach.
+Usunięcie zgłoszeń dotyczy aktywnych tabel. Osobnej kontroli wymagają kopie zapasowe, logi oraz dane dostawcy poczty. Nie należy zapisywać jawnych tokenów ani adresów uczestników w logach.
 
-Następny etap: DAO / Repository.
+## Dalsze prace
+
+Pozostają m.in. integracja poczty, obsługa wiadomości i antyspamu, interfejs klienta, ankiety oraz raport końcowy. Przed wdrożeniem wysyłki trzeba sprawdzić scenariusz częściowego dostarczenia zaproszeń i ponownej próby.

@@ -502,4 +502,90 @@ class MeetingStartServiceTest {
                     meetingId, hostId);
         });
     }
+    @Test
+    void shouldNotAffectOtherMeetingWhenStartingChat() {
+
+        String email = "student1@student.agh.edu.pl";
+
+        // Zapisanie uczestnika na pierwsze spotkanie
+        addAcceptedRegistration(email);
+
+        // Utworzenie drugiego spotkania
+        Meeting secondMeeting = new Meeting(
+                "Drugie spotkanie", hostId
+        );
+
+        meetingRepository.save(secondMeeting);
+
+        // Ten sam uczestnik zapisuje się na drugie spotkanie
+        Registration secondRegistration = new Registration(
+                secondMeeting.getId(), email
+        );
+
+        registrationRepository.save(secondRegistration);
+
+        registrationRepository.updateStatus(
+                secondRegistration.getId(),
+                RegistrationStatus.ACCEPTED
+        );
+
+        // Rozpoczęcie tylko pierwszego spotkania
+        meetingStartService.startMeeting(
+                meeting.getId(), hostId
+        );
+
+        // Pierwsze spotkanie rozpoczęte
+        assertEquals(
+                MeetingStatus.CHAT,
+                meetingRepository.findById(meeting.getId())
+                        .orElseThrow().getStatus()
+        );
+
+        // Zgłoszenia pierwszego spotkania usunięte
+        assertTrue(
+                registrationRepository
+                        .findByMeetingId(meeting.getId()).isEmpty()
+        );
+
+        // Drugie spotkanie nadal w fazie rejestracji
+        assertEquals(
+                MeetingStatus.REGISTRATION,
+                meetingRepository.findById(secondMeeting.getId())
+                        .orElseThrow().getStatus()
+        );
+
+        // Zgłoszenie drugiego spotkania zachowane
+        var registrations = registrationRepository
+                .findByMeetingId(secondMeeting.getId());
+
+        assertEquals(1, registrations.size());
+
+        assertEquals(
+                secondRegistration.getId(),
+                registrations.get(0).getId()
+        );
+
+        assertEquals(
+                RegistrationStatus.ACCEPTED,
+                registrations.get(0).getStatus()
+        );
+
+        // Brak anonimowych uczestników drugiego spotkania
+        assertTrue(
+                anonymousParticipantRepository
+                        .findByMeetingId(secondMeeting.getId()).isEmpty()
+        );
+
+        // Wysłano tylko jeden token
+        assertEquals(
+                1, tokenDeliveryService.getSentTokens().size()
+        );
+
+        // Token dotyczy pierwszego spotkania
+        assertEquals(
+                meeting.getId(),
+                tokenDeliveryService.getSentTokens()
+                        .get(0).meetingId()
+        );
+    }
 }
