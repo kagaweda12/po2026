@@ -3,8 +3,8 @@ package agh.chatanonim.service;
 import agh.chatanonim.model.AnonymousParticipant;
 import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
-
 import agh.chatanonim.repository.AnonymousParticipantRepository;
+import agh.chatanonim.repository.MeetingRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +33,9 @@ class AnonymousParticipantServiceTest {
     @Autowired
     private TokenService tokenService;
 
+    @Autowired
+    private MeetingRepository meetingRepository;
+
     private UUID hostId;
     private Meeting meeting;
     private String token;
@@ -50,7 +53,7 @@ class AnonymousParticipantServiceTest {
                 meeting.getId());
     }
 
-    // Test 1 - tworzenie anonimowego uczestnika
+    // Test 1 - utworzenie anonimowego uczestnika
     @Test
     void shouldCreateParticipant() {
 
@@ -69,7 +72,7 @@ class AnonymousParticipantServiceTest {
                 participants.get(0).getMeetingId());
     }
 
-    // Test 2 - zakres anonimowego ID
+    // Test 2 - poprawny zakres anonimowego ID
     @Test
     void shouldGenerateIdInCorrectRange() {
 
@@ -82,7 +85,7 @@ class AnonymousParticipantServiceTest {
         assertTrue(id >= 1000 && id <= 9999);
     }
 
-    // Test 3 - unikalne ID uczestnikow
+    // Test 3 - unikalne anonimowe ID
     @Test
     void shouldGenerateUniqueAnonymousIds() {
 
@@ -100,7 +103,7 @@ class AnonymousParticipantServiceTest {
                 participants.get(1).getAnonymousId());
     }
 
-    // Test 4 - unikalne tokeny uczestnikow
+    // Test 4 - generowanie różnych tokenów
     @Test
     void shouldGenerateDifferentTokens() {
 
@@ -111,7 +114,7 @@ class AnonymousParticipantServiceTest {
         assertNotEquals(token, secondToken);
     }
 
-    // Test 5 - weryfikacja hasha zapisanego w bazie
+    // Test 5 - przechowywanie wyłącznie skrótu tokenu
     @Test
     void shouldStoreOnlyTokenHash() {
 
@@ -131,12 +134,12 @@ class AnonymousParticipantServiceTest {
         assertEquals(64, savedHash.length());
     }
 
-    // Test 6 - poprawne uwierzytelnienie
+    // Test 6 - poprawne uwierzytelnienie uczestnika
     @Test
     void shouldAuthenticateParticipant() {
 
-        meetingService.changeStatus(
-                meeting.getId(), hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
 
         int anonymousId =
                 participantService.authenticateParticipant(
@@ -149,12 +152,12 @@ class AnonymousParticipantServiceTest {
         assertEquals(participant.getAnonymousId(), anonymousId);
     }
 
-    // Test 7 - nieprawidlowy format tokenu
+    // Test 7 - odrzucenie nieprawidłowego formatu tokenu
     @Test
     void shouldRejectInvalidTokenFormat() {
 
-        meetingService.changeStatus(
-                meeting.getId(), hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
 
         assertThrows(SecurityException.class, () -> {
             participantService.authenticateParticipant(
@@ -167,12 +170,12 @@ class AnonymousParticipantServiceTest {
         });
     }
 
-    // Test 8 - token nieistniejacy w bazie
+    // Test 8 - odrzucenie nieznanego tokenu
     @Test
     void shouldRejectUnknownToken() {
 
-        meetingService.changeStatus(
-                meeting.getId(), hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
 
         String wrongToken = tokenService.generateToken();
 
@@ -182,7 +185,7 @@ class AnonymousParticipantServiceTest {
         });
     }
 
-    // Test 9 - token z innego spotkania
+    // Test 9 - odrzucenie tokenu z innego spotkania
     @Test
     void shouldRejectTokenFromAnotherMeeting() {
 
@@ -193,11 +196,11 @@ class AnonymousParticipantServiceTest {
                 participantService.createParticipant(
                         otherMeeting.getId());
 
-        meetingService.changeStatus(
-                meeting.getId(), hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
 
-        meetingService.changeStatus(
-                otherMeeting.getId(), hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                otherMeeting.getId(), MeetingStatus.CHAT);
 
         assertThrows(SecurityException.class, () -> {
             participantService.authenticateParticipant(
@@ -210,7 +213,7 @@ class AnonymousParticipantServiceTest {
         });
     }
 
-    // Test 10 - uwierzytelnienie podczas rejestracji
+    // Test 10 - brak dostępu podczas rejestracji
     @Test
     void shouldRejectAuthenticationDuringRegistration() {
 
@@ -220,12 +223,12 @@ class AnonymousParticipantServiceTest {
         });
     }
 
-    // Test 11 - uwierzytelnienie podczas ankiety
+    // Test 11 - uwierzytelnianie podczas ankiety
     @Test
     void shouldAuthenticateDuringSurvey() {
 
-        meetingService.changeStatus(
-                meeting.getId(), hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
 
         meetingService.changeStatus(
                 meeting.getId(), hostId, MeetingStatus.SURVEY);
@@ -240,14 +243,14 @@ class AnonymousParticipantServiceTest {
         assertEquals(expectedId, anonymousId);
     }
 
-    // Test 12 - uwierzytelnienie po zakonczeniu spotkania
+    // Test 12 - brak dostępu po zakończeniu spotkania
     @Test
     void shouldRejectAuthenticationAfterMeetingFinished() {
 
         UUID id = meeting.getId();
 
-        meetingService.changeStatus(
-                id, hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                id, MeetingStatus.CHAT);
 
         meetingService.changeStatus(
                 id, hostId, MeetingStatus.SURVEY);
@@ -261,19 +264,19 @@ class AnonymousParticipantServiceTest {
         });
     }
 
-    // Test 13 - zablokowany uczestnik
+    // Test 13 - brak dostępu dla zablokowanego uczestnika
     @Test
     void shouldRejectBlockedParticipant() {
 
-        meetingService.changeStatus(
-                meeting.getId(), hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
 
         int anonymousId =
                 participantService.authenticateParticipant(
                         meeting.getId(), token);
 
         participantService.blockParticipant(
-                meeting.getId(), anonymousId);
+                meeting.getId(), anonymousId, hostId);
 
         assertThrows(SecurityException.class, () -> {
             participantService.authenticateParticipant(
@@ -281,12 +284,12 @@ class AnonymousParticipantServiceTest {
         });
     }
 
-    // Test 14 - dodanie uczestnika po rozpoczeciu czatu
+    // Test 14 - brak możliwości dodania uczestnika po starcie
     @Test
     void shouldPreventCreatingParticipantAfterChatStarted() {
 
-        meetingService.changeStatus(
-                meeting.getId(), hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
 
         assertThrows(IllegalStateException.class, () -> {
             participantService.createParticipant(
@@ -298,5 +301,143 @@ class AnonymousParticipantServiceTest {
                         meeting.getId());
 
         assertEquals(1, participants.size());
+    }
+    // Test 15 - proba blokowania przez obcego prowadzacego
+    @Test
+    void shouldRejectBlockingByAnotherHost() {
+
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
+
+        UUID anotherHostId = UUID.randomUUID();
+
+        int anonymousId = participantService.authenticateParticipant(
+                meeting.getId(), token);
+
+        assertThrows(SecurityException.class, () -> {
+            participantService.blockParticipant(
+                    meeting.getId(), anonymousId, anotherHostId);
+        });
+
+        AnonymousParticipant participant = participantRepository
+                .findByMeetingIdAndAnonymousId(
+                        meeting.getId(), anonymousId)
+                .orElseThrow();
+
+        assertFalse(participant.isBlocked());
+    }
+    // Test 16 - proba blokowania podczas rejestracji
+    @Test
+    void shouldRejectBlockingDuringRegistration() {
+
+        int anonymousId = participantRepository
+                .findByMeetingId(meeting.getId())
+                .get(0)
+                .getAnonymousId();
+
+        assertThrows(IllegalStateException.class, () -> {
+            participantService.blockParticipant(
+                    meeting.getId(), anonymousId, hostId);
+        });
+
+        assertFalse(participantRepository
+                .findByMeetingIdAndAnonymousId(
+                        meeting.getId(), anonymousId)
+                .orElseThrow()
+                .isBlocked());
+    }
+    // Test 17 - proba blokowania podczas ankiety
+    @Test
+    void shouldRejectBlockingDuringSurvey() {
+
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
+
+        meetingService.changeStatus(
+                meeting.getId(), hostId, MeetingStatus.SURVEY);
+
+        int anonymousId = participantService.authenticateParticipant(
+                meeting.getId(), token);
+
+        assertThrows(IllegalStateException.class, () -> {
+            participantService.blockParticipant(
+                    meeting.getId(), anonymousId, hostId);
+        });
+
+        assertFalse(participantRepository
+                .findByMeetingIdAndAnonymousId(
+                        meeting.getId(), anonymousId)
+                .orElseThrow()
+                .isBlocked());
+    }
+    // Test 18 - proba blokowania po zakonczeniu spotkania
+    @Test
+    void shouldRejectBlockingAfterMeetingFinished() {
+
+        UUID id = meeting.getId();
+
+        meetingRepository.updateStatus(
+                id, MeetingStatus.CHAT);
+
+        int anonymousId = participantService.authenticateParticipant(
+                id, token);
+
+        meetingService.changeStatus(
+                id, hostId, MeetingStatus.SURVEY);
+
+        meetingService.changeStatus(
+                id, hostId, MeetingStatus.FINISHED);
+
+        assertThrows(IllegalStateException.class, () -> {
+            participantService.blockParticipant(
+                    id, anonymousId, hostId);
+        });
+
+        assertFalse(participantRepository
+                .findByMeetingIdAndAnonymousId(id, anonymousId)
+                .orElseThrow()
+                .isBlocked());
+    }
+    // Test 19 - proba blokowania nieistniejacego uczestnika
+    @Test
+    void shouldRejectBlockingNonExistingParticipant() {
+
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
+
+        int nonExistingId = 10000;
+
+        assertThrows(IllegalArgumentException.class, () -> {
+            participantService.blockParticipant(
+                    meeting.getId(), nonExistingId, hostId);
+        });
+    }
+    // Test 20 - proba blokowania uczestnika z innego spotkania
+    @Test
+    void shouldRejectBlockingParticipantFromAnotherMeeting() {
+
+        Meeting otherMeeting = meetingService.createMeeting(
+                "Drugie spotkanie", hostId);
+
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT);
+
+        meetingRepository.updateStatus(
+                otherMeeting.getId(), MeetingStatus.CHAT);
+
+        int anonymousId = participantService.authenticateParticipant(
+                meeting.getId(), token);
+
+        assertThrows(IllegalArgumentException.class, () -> {
+            participantService.blockParticipant(
+                    otherMeeting.getId(), anonymousId, hostId);
+        });
+
+        AnonymousParticipant participant = participantRepository
+                .findByMeetingIdAndAnonymousId(
+                        meeting.getId(), anonymousId)
+                .orElseThrow();
+
+        assertFalse(participant.isBlocked());
     }
 }

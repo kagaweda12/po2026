@@ -137,13 +137,40 @@ public class AnonymousParticipantService {
 
     // Blokowanie uczestnika przez mechanizm antyspamowy
     @Transactional
-    void blockParticipant(UUID meetingId, int anonymousId) {
+    public void blockParticipant(
+            UUID meetingId, int anonymousId, UUID hostId) {
 
+        // Sprawdzenie danych wejściowych
+        if (meetingId == null || hostId == null || anonymousId <= 0) {
+            throw new IllegalArgumentException(
+                    "Nieprawidlowe dane wejsciowe");
+        }
+
+        // Pobranie i zablokowanie rekordu spotkania
+        Meeting meeting = meetingRepository
+                .findByIdForUpdate(meetingId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Spotkanie nie istnieje"));
+
+        // Weryfikacja uprawnień prowadzącego
+        if (!meeting.getHostId().equals(hostId)) {
+            throw new SecurityException(
+                    "Brak uprawnien do blokowania uczestnikow");
+        }
+
+        // Blokowanie możliwe tylko podczas czatu
+        if (meeting.getStatus() != MeetingStatus.CHAT) {
+            throw new IllegalStateException(
+                    "Blokowanie jest mozliwe tylko podczas czatu");
+        }
+
+        // Sprawdzenie istnienia uczestnika
         participantRepository.findByMeetingIdAndAnonymousId(
                         meetingId, anonymousId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Uczestnik nie istnieje"));
 
+        // Zablokowanie uczestnika
         participantRepository.blockParticipant(
                 meetingId, anonymousId);
     }

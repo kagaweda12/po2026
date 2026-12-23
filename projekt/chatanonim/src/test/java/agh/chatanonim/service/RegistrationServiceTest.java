@@ -4,12 +4,14 @@ import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
 import agh.chatanonim.model.Registration;
 import agh.chatanonim.model.RegistrationStatus;
+import agh.chatanonim.repository.MeetingRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+
 
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +27,9 @@ class RegistrationServiceTest {
 
     @Autowired
     private MeetingService meetingService;
+
+    @Autowired
+    private MeetingRepository meetingRepository;
 
     private UUID hostId;
     private Meeting meeting;
@@ -277,9 +282,8 @@ class RegistrationServiceTest {
     @Test
     void shouldPreventRegistrationAfterChatStarted() {
 
-        meetingService.changeStatus(
+        meetingRepository.updateStatus(
                 meeting.getId(),
-                hostId,
                 MeetingStatus.CHAT);
 
         assertThrows(IllegalStateException.class, () -> {
@@ -298,18 +302,18 @@ class RegistrationServiceTest {
                         meeting.getId(),
                         "student1@student.agh.edu.pl");
 
-        meetingService.changeStatus(
+        // Przygotowanie spotkania w fazie czatu
+        meetingRepository.updateStatus(
                 meeting.getId(),
-                hostId,
                 MeetingStatus.CHAT);
 
-        // Brak mozliwosci odczytu adresow email
+        // Brak możliwości odczytu adresów email
         assertThrows(IllegalStateException.class, () -> {
             registrationService.getRegistrations(
                     meeting.getId(), hostId);
         });
 
-        // Brak mozliwosci akceptacji uczestnika
+        // Brak możliwości akceptacji uczestnika
         assertThrows(IllegalStateException.class, () -> {
             registrationService.acceptRegistration(
                     meeting.getId(),
@@ -317,7 +321,7 @@ class RegistrationServiceTest {
                     hostId);
         });
 
-        // Brak mozliwosci odrzucenia uczestnika
+        // Brak możliwości odrzucenia uczestnika
         assertThrows(IllegalStateException.class, () -> {
             registrationService.rejectRegistration(
                     meeting.getId(),

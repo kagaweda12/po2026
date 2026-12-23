@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import agh.chatanonim.repository.MeetingRepository;
+import org.springframework.context.annotation.Import;
+import org.junit.jupiter.api.AfterEach;
 
 import java.util.List;
 import java.util.UUID;
@@ -16,10 +19,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
+@Import(MeetingStartServiceTest.TestConfig.class)
 class MeetingServiceTest {
 
     @Autowired
     private MeetingService meetingService;
+
+    @Autowired
+    private MeetingRepository meetingRepository;
+
+    @Autowired
+    private MeetingStartService meetingStartService;
+
+    @Autowired
+    private RegistrationService registrationService;
+
+    @Autowired
+    private TestTokenDeliveryService tokenDeliveryService;
 
     private UUID hostId;
     private Meeting meeting;
@@ -28,10 +44,16 @@ class MeetingServiceTest {
     @BeforeEach
     void setUp() {
 
+        tokenDeliveryService.reset();
+
         hostId = UUID.randomUUID();
 
         meeting = meetingService.createMeeting(
                 "Testowe spotkanie", hostId);
+    }
+    @AfterEach
+    void resetDelivery() {
+        tokenDeliveryService.reset();
     }
 
     // Test 1 - tworzenie spotkania
@@ -140,8 +162,15 @@ class MeetingServiceTest {
 
         UUID id = meeting.getId();
 
-        meetingService.changeStatus(
-                id, hostId, MeetingStatus.CHAT);
+        var registration = registrationService.register(
+                id, "student1@student.agh.edu.pl"
+        );
+
+        registrationService.acceptRegistration(
+                id, registration.getId(), hostId
+        );
+
+        meetingStartService.startMeeting(id, hostId);
 
         assertEquals(MeetingStatus.CHAT,
                 meetingService.getMeetingById(id).getStatus());
@@ -181,8 +210,9 @@ class MeetingServiceTest {
 
         UUID id = meeting.getId();
 
-        meetingService.changeStatus(
-                id, hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                id, MeetingStatus.CHAT
+        );
 
         assertThrows(IllegalStateException.class, () -> {
             meetingService.changeStatus(
@@ -199,8 +229,9 @@ class MeetingServiceTest {
 
         UUID id = meeting.getId();
 
-        meetingService.changeStatus(
-                id, hostId, MeetingStatus.CHAT);
+        meetingRepository.updateStatus(
+                id, MeetingStatus.CHAT
+        );
 
         meetingService.changeStatus(
                 id, hostId, MeetingStatus.SURVEY);
@@ -215,5 +246,36 @@ class MeetingServiceTest {
 
         assertEquals(MeetingStatus.FINISHED,
                 meetingService.getMeetingById(id).getStatus());
+    }
+    @Test
+    void shouldRejectDirectChatStartEvenWithAcceptedRegistration() {
+
+        UUID id = meeting.getId();
+
+        var registration = registrationService.register(
+                id, "student1@student.agh.edu.pl"
+        );
+
+        registrationService.acceptRegistration(
+                id, registration.getId(), hostId
+        );
+
+        assertThrows(IllegalStateException.class, () ->
+                meetingService.changeStatus(
+                        id, hostId, MeetingStatus.CHAT
+                )
+        );
+
+        assertEquals(
+                MeetingStatus.REGISTRATION,
+                meetingService.getMeetingById(id).getStatus()
+        );
+
+        assertTrue(tokenDeliveryService.getSentTokens().isEmpty());
+
+        assertEquals(
+                1,
+                registrationService.getRegistrations(id, hostId).size()
+        );
     }
 }

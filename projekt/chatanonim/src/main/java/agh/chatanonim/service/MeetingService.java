@@ -86,8 +86,7 @@ public class MeetingService {
 
         boolean correctChange = switch (currentStatus) {
 
-            case REGISTRATION ->
-                    newStatus == MeetingStatus.CHAT;
+            case REGISTRATION -> false;
 
             case CHAT ->
                     newStatus == MeetingStatus.SURVEY;
