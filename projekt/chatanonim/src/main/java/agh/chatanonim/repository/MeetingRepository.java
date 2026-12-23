@@ -67,4 +67,41 @@ public class MeetingRepository {
                 """;
         jdbcTemplate.update(sql, status.name(), id);
     }
+    // Zmiana statusu tylko wtedy, gdy poprzedni jest zgodny
+    public boolean updateStatusIfCurrent(
+            UUID id,
+            MeetingStatus currentStatus,
+            MeetingStatus newStatus) {
+
+        String sql = """
+            UPDATE core.meeting
+            SET status = ?
+            WHERE id = ?
+              AND status = ?
+            """;
+
+        int rows = jdbcTemplate.update(
+                sql,
+                newStatus.name(),
+                id,
+                currentStatus.name()
+        );
+
+        return rows == 1;
+    }
+    // Pobranie spotkania z blokada na czas transakcji
+    public Optional<Meeting> findByIdForUpdate(UUID id) {
+
+        String sql = """
+            SELECT id, name, host_id, status
+            FROM core.meeting
+            WHERE id = ?
+            FOR UPDATE
+            """;
+
+        List<Meeting> results =
+                jdbcTemplate.query(sql, meetingRowMapper, id);
+
+        return results.stream().findFirst();
+    }
 }

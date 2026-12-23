@@ -1,0 +1,68 @@
+@startuml
+skinparam preserveAspectRatio xMidYMid meet
+skinparam svgDimensionStyle false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 16
+skinparam titleFontSize 21
+skinparam shadowing false
+skinparam ArrowColor #335574
+skinparam defaultFontColor #142F48
+title ChatAnonim   /   Rozpoczęcie spotkania
+hide footbox
+skinparam ParticipantBackgroundColor #EAF3FF
+skinparam ParticipantBorderColor #436588
+skinparam sequenceMessageAlign center
+actor "Prowadzący" as H
+participant MeetingStartService as S #B8EFE4
+participant "AnonymousParticipant\nService" as A
+participant TokenDeliveryService as D #FFF0CF
+database PostgreSQL as B
+H -> S : startMeeting(meetingId, hostId)
+group Transakcja Spring
+S -> B : Pobierz spotkanie z blokadą FOR UPDATE
+B --> S : Spotkanie lub brak wyniku
+S -> S : Sprawdź prowadzącego\ni status REGISTRATION
+break Brak spotkania, uprawnień lub otwartej rejestracji
+S -> B : ROLLBACK
+S --> H : Odmowa
+end
+S -> B : Pobierz zgłoszenia ACCEPTED
+B --> S : Lista zgłoszeń
+break Pusta lista lub brak usługi wysyłki
+S -> B : ROLLBACK
+S --> H : Start przerwany
+end
+S -> S : Przetasuj zgłoszenia
+loop Dla każdego zaakceptowanego zgłoszenia
+S -> A : createParticipant(meetingId)
+A -> B : Sprawdź spotkanie z blokadą
+loop Do 10 prób, zakończ po udanym zapisie
+A -> A : Wylosuj ID. Utwórz token\ni jego skrót w TokenService
+A -> B : Zapisz ID i skrót tokenu
+B --> A : Sukces lub konflikt
+end
+break Wyczerpano próby
+A --> S : IllegalStateException
+S -> B : ROLLBACK
+S --> H : Start przerwany
+end
+A --> S : Token
+S -> D : sendToken(email, meetingId, token)
+break Błąd wysyłki
+D --> S : TokenDeliveryException
+S -> B : ROLLBACK
+S --> H : Zgłoszenia zachowane
+end
+D --> S : Wysyłka bez wyjątku
+end
+S -> B : Usuń wszystkie zgłoszenia tego spotkania
+S -> B : Zmień status na CHAT
+S -> B : COMMIT
+end
+S --> H : Czat rozpoczęty
+legend bottom
+  Strzałki do bazy przedstawiają operacje przez repozytoria i obsługę transakcji.
+  W testach wysyłkę symuluje TestTokenDeliveryService.
+  ROLLBACK cofa zmiany w bazie. Wysłane e-maile pozostają u odbiorców.
+endlegend
+@enduml

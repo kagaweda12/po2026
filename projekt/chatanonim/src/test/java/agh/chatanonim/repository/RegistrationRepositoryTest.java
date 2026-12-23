@@ -155,4 +155,59 @@ class RegistrationRepositoryTest {
         assertEquals(RegistrationStatus.ACCEPTED,
                 accepted.get(0).getStatus());
     }
+    @Test
+    void shouldDeleteRegistrationsOnlyForSelectedMeeting() {
+
+        Meeting firstMeeting = new Meeting(
+                "Spotkanie 1", UUID.randomUUID()
+        );
+
+        Meeting secondMeeting = new Meeting(
+                "Spotkanie 2", UUID.randomUUID()
+        );
+
+        meetingRepository.save(firstMeeting);
+        meetingRepository.save(secondMeeting);
+
+        UUID firstMeetingId = firstMeeting.getId();
+        UUID secondMeetingId = secondMeeting.getId();
+
+        Registration first = new Registration(
+                firstMeetingId, "student1@student.agh.edu.pl"
+        );
+
+        Registration second = new Registration(
+                firstMeetingId, "student2@student.agh.edu.pl"
+        );
+
+        Registration third = new Registration(
+                secondMeetingId, "student3@student.agh.edu.pl"
+        );
+
+        registrationRepository.save(first);
+        registrationRepository.save(second);
+        registrationRepository.save(third);
+
+        int deleted = registrationRepository.deleteByMeetingId(firstMeetingId);
+
+        assertEquals(2, deleted);
+
+        assertTrue(registrationRepository
+                .findByMeetingId(firstMeetingId).isEmpty());
+
+        assertEquals(1, registrationRepository
+                .findByMeetingId(secondMeetingId).size());
+
+        assertTrue(registrationRepository
+                .findById(third.getId()).isPresent());
+    }
+    @Test
+    void shouldReturnZeroWhenMeetingHasNoRegistrations() {
+
+        UUID meetingId = UUID.randomUUID();
+
+        int deleted = registrationRepository.deleteByMeetingId(meetingId);
+
+        assertEquals(0, deleted);
+    }
 }
