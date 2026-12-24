@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +30,9 @@ class MessageRepositoryTest {
 
     @Autowired
     private AnonymousParticipantRepository participantRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private Meeting meeting;
 
@@ -168,5 +172,144 @@ class MessageRepositoryTest {
                 meeting.getId(), 1234, 60);
 
         assertEquals(3, count);
+    }
+    // Test 5 - niezalezne liczenie wiadomosci uczestnikow
+    @Test
+    void shouldCountMessagesOnlyForSelectedParticipant() {
+
+        // Dodanie drugiego uczestnika
+        AnonymousParticipant secondParticipant =
+                new AnonymousParticipant(
+                        meeting.getId(), 5678, "b".repeat(64)
+                );
+
+        participantRepository.save(secondParticipant);
+
+        // Wiadomosci pierwszego uczestnika
+        messageRepository.save(new Message(
+                meeting.getId(), 1234, null, "Pytanie 1"
+        ));
+
+        messageRepository.save(new Message(
+                meeting.getId(), 1234, null, "Pytanie 2"
+        ));
+
+        // Wiadomosc drugiego uczestnika
+        messageRepository.save(new Message(
+                meeting.getId(), 5678, null, "Pytanie 3"
+        ));
+
+        // Sprawdzenie liczby wiadomosci
+        assertEquals(2,
+                messageRepository.countRecentMessagesByAuthor(
+                        meeting.getId(), 1234, 60
+                )
+        );
+
+        assertEquals(1,
+                messageRepository.countRecentMessagesByAuthor(
+                        meeting.getId(), 5678, 60
+                )
+        );
+    }
+    // Test 6 - niezalezne liczenie wiadomosci w roznych spotkaniach
+    @Test
+    void shouldNotCountMessagesFromAnotherMeeting() {
+
+        // Utworzenie drugiego spotkania
+        Meeting secondMeeting = new Meeting(
+                "Drugie spotkanie", UUID.randomUUID()
+        );
+
+        meetingRepository.save(secondMeeting);
+
+        meetingRepository.updateStatus(
+                secondMeeting.getId(), MeetingStatus.CHAT
+        );
+
+        // Ten sam anonimowy numer ID w drugim spotkaniu
+        AnonymousParticipant secondParticipant =
+                new AnonymousParticipant(
+                        secondMeeting.getId(), 1234, "b".repeat(64)
+                );
+
+        participantRepository.save(secondParticipant);
+
+        // Wiadomosc w pierwszym spotkaniu
+        messageRepository.save(new Message(
+                meeting.getId(), 1234, null, "Pytanie 1"
+        ));
+
+        // Wiadomosci w drugim spotkaniu
+        messageRepository.save(new Message(
+                secondMeeting.getId(), 1234, null, "Pytanie 2"
+        ));
+
+        messageRepository.save(new Message(
+                secondMeeting.getId(), 1234, null, "Pytanie 3"
+        ));
+
+        // Sprawdzenie niezaleznosci spotkan
+        assertEquals(1,
+                messageRepository.countRecentMessagesByAuthor(
+                        meeting.getId(), 1234, 60
+                )
+        );
+
+        assertEquals(2,
+                messageRepository.countRecentMessagesByAuthor(
+                        secondMeeting.getId(), 1234, 60
+                )
+        );
+    }
+    // Test 7 - pomijanie starszych wiadomosci
+    @Test
+    void shouldIgnoreMessagesOutsideTimeWindow() {
+
+        // Dodanie wiadomosci sprzed 90 sekund
+        jdbcTemplate.update("""
+            INSERT INTO session.message
+            (id, meeting_id, author_id, text, created_at)
+            VALUES (?, ?, ?, ?,
+                    CURRENT_TIMESTAMP - INTERVAL '90 seconds')
+            """,
+                UUID.randomUUID(),
+                meeting.getId(),
+                1234,
+                "Stara wiadomosc"
+        );
+
+        // Dodanie aktualnej wiadomosci
+        messageRepository.save(new Message(
+                meeting.getId(),
+                1234,
+                null,
+                "Nowa wiadomosc"
+        ));
+
+        // Ostatnie 60 sekund - jedna wiadomosc
+        assertEquals(1,
+                messageRepository.countRecentMessagesByAuthor(
+                        meeting.getId(), 1234, 60
+                )
+        );
+
+        // Ostatnie 120 sekund - dwie wiadomosci
+        assertEquals(2,
+                messageRepository.countRecentMessagesByAuthor(
+                        meeting.getId(), 1234, 120
+                )
+        );
+    }
+    // Test 8 - brak wiadomosci uczestnika
+    @Test
+    void shouldReturnZeroWhenParticipantHasNoMessages() {
+
+        int count = messageRepository
+                .countRecentMessagesByAuthor(
+                        meeting.getId(), 1234, 60
+                );
+
+        assertEquals(0, count);
     }
 }
