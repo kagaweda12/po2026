@@ -136,12 +136,30 @@ EXCEPTION WHEN foreign_key_violation THEN
         NULL;
 END;
 
+-- Samodzielna wiadomosc prowadzacego
+INSERT INTO session.message (
+    id, meeting_id, author_id, reply_to_id, text
+)
+VALUES (
+           gen_random_uuid(), a, NULL, NULL,
+           'Witam wszystkich na spotkaniu'
+       );
+
+-- Uczestnik nie moze odpowiadac na pytania
 BEGIN
-INSERT INTO session.message (id, meeting_id, text)
-VALUES (gen_random_uuid(), a, 'Brak autora i pytania');
-RAISE EXCEPTION 'Zaakceptowano niepoprawna postac wiadomosci';
+INSERT INTO session.message (
+    id, meeting_id, author_id, reply_to_id, text
+)
+VALUES (
+           gen_random_uuid(), a, 4821, q,
+           'Niedozwolona odpowiedz uczestnika'
+       );
+
+RAISE EXCEPTION
+        'Zaakceptowano odpowiedz uczestnika';
+
 EXCEPTION WHEN check_violation THEN
-        NULL;
+    NULL;
 END;
     RAISE NOTICE 'OK 4 - wiadomosci';
 
@@ -185,41 +203,90 @@ UPDATE session.survey SET status = 'SKIPPED'
 WHERE meeting_id = b AND anonymous_id = 4821;
 RAISE NOTICE 'OK 5 - ankiety';
 
-    -- 6. Usuniecie tylko spotkania A, bez naruszania spotkania B.
-UPDATE core.meeting SET status = 'FINISHED' WHERE id IN (a, b);
-DELETE FROM session.survey WHERE meeting_id = a;
-DELETE FROM session.message WHERE meeting_id = a;
-DELETE FROM session.anonymous_participant WHERE meeting_id = a;
-DELETE FROM registration.registration WHERE meeting_id = a;
-DELETE FROM core.meeting WHERE id = a;
+-- 6. Usuwanie zgloszen i izolacja spotkan
 
-IF EXISTS (SELECT 1 FROM core.meeting WHERE id = a)
-       OR EXISTS (SELECT 1 FROM registration.registration WHERE meeting_id = a)
-       OR EXISTS (SELECT 1 FROM session.anonymous_participant WHERE meeting_id = a)
-       OR EXISTS (SELECT 1 FROM session.message WHERE meeting_id = a)
-       OR EXISTS (SELECT 1 FROM session.survey WHERE meeting_id = a) THEN
-        RAISE EXCEPTION 'Pozostaly dane spotkania A';
+UPDATE core.meeting
+SET status = 'FINISHED'
+WHERE id IN (a, b);
+
+-- Usuniecie zgloszen spotkania A
+DELETE FROM registration.registration
+WHERE meeting_id = a;
+
+-- Sprawdzenie usuniecia zgloszen
+IF EXISTS (
+    SELECT 1
+    FROM registration.registration
+    WHERE meeting_id = a
+) THEN
+    RAISE EXCEPTION
+        'Nie usunieto zgloszen spotkania A';
 END IF;
 
-    IF (SELECT count(*) FROM core.meeting WHERE id = b) <> 1
-       OR (SELECT count(*) FROM registration.registration WHERE meeting_id = b) <> 1
-       OR (SELECT count(*) FROM session.anonymous_participant WHERE meeting_id = b) <> 1
-       OR (SELECT count(*) FROM session.message WHERE meeting_id = b) <> 2
-       OR (SELECT count(*) FROM session.survey WHERE meeting_id = b) <> 1 THEN
-        RAISE EXCEPTION 'Naruszono dane spotkania B';
-END IF;
-    RAISE NOTICE 'OK 6 - usuwanie spotkania';
+-- Sprawdzenie zachowania danych spotkania B
+IF (SELECT count(*) FROM core.meeting
+    WHERE id = b) <> 1
 
-    -- 7. Sprawdzenie ograniczen roli aplikacji.
-    IF has_schema_privilege(current_user, 'core', 'CREATE')
-       OR has_table_privilege(current_user, 'core.meeting', 'TRUNCATE')
-       OR NOT has_table_privilege(current_user, 'core.meeting', 'DELETE') THEN
-        RAISE EXCEPTION 'Niepoprawne uprawnienia roli aplikacji';
+    OR (SELECT count(*) FROM registration.registration
+        WHERE meeting_id = b) <> 1
+
+    OR (SELECT count(*) FROM session.anonymous_participant
+        WHERE meeting_id = b) <> 1
+
+    OR (SELECT count(*) FROM session.message
+        WHERE meeting_id = b) <> 2
+
+    OR (SELECT count(*) FROM session.survey
+        WHERE meeting_id = b) <> 1 THEN
+
+    RAISE EXCEPTION
+        'Naruszono dane spotkania B';
+
 END IF;
-    RAISE NOTICE 'OK 7 - uprawnienia';
-    RAISE NOTICE 'Wszystkie 7 grup testow SQL zaliczone';
+
+RAISE NOTICE 'OK 6 - usuwanie zgloszen i izolacja spotkan';
+
+    -- 7. Sprawdzenie ograniczen roli aplikacji
+
+IF has_schema_privilege(
+        current_user, 'core', 'CREATE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'core.meeting', 'TRUNCATE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'core.meeting', 'DELETE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'session.message', 'DELETE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'session.anonymous_participant', 'DELETE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'session.survey', 'DELETE'
+    )
+
+    OR NOT has_table_privilege(
+        current_user, 'registration.registration', 'DELETE'
+    ) THEN
+
+    RAISE EXCEPTION
+        'Niepoprawne uprawnienia roli aplikacji';
+
+END IF;
+
+RAISE NOTICE 'OK 7 - uprawnienia';
+
+RAISE NOTICE 'Wszystkie 7 grup testow SQL zaliczone';
+
 END;
 $$;
 
--- Cofamy wszystkie dane utworzone przez ten skrypt i SET LOCAL ROLE.
+-- Wycofanie wszystkich danych testowych
 ROLLBACK;

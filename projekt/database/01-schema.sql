@@ -80,11 +80,11 @@ CREATE TABLE session.message (
 
                                  CHECK (TRIM(text) <> ''),
 
-                                 CHECK (
-                                     (author_id IS NOT NULL AND reply_to_id IS NULL)
-                                         OR
-                                     (author_id IS NULL AND reply_to_id IS NOT NULL)
-                                     ),
+                                 CONSTRAINT message_author_reply_check
+                                     CHECK (
+                                         author_id IS NULL
+                                             OR reply_to_id IS NULL
+                                         ),
 
                                  CHECK (reply_to_id <> id)
 );
