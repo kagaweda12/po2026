@@ -312,4 +312,107 @@ class MessageRepositoryTest {
 
         assertEquals(0, count);
     }
+    // Test 9 - kolejnosc wiadomosci o identycznym czasie
+    @Test
+    void shouldPreserveMessageOrderWithSameTimestamp() {
+
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        UUID thirdId = UUID.randomUUID();
+
+        // Pierwsza wiadomosc
+        jdbcTemplate.update("""
+            INSERT INTO session.message
+            (id, meeting_id, author_id, text, created_at)
+            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """,
+                firstId,
+                meeting.getId(),
+                1234,
+                "Pierwsza wiadomosc"
+        );
+
+        // Druga wiadomosc
+        jdbcTemplate.update("""
+            INSERT INTO session.message
+            (id, meeting_id, author_id, text, created_at)
+            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """,
+                secondId,
+                meeting.getId(),
+                1234,
+                "Druga wiadomosc"
+        );
+
+        // Trzecia wiadomosc
+        jdbcTemplate.update("""
+            INSERT INTO session.message
+            (id, meeting_id, author_id, text, created_at)
+            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """,
+                thirdId,
+                meeting.getId(),
+                1234,
+                "Trzecia wiadomosc"
+        );
+
+        // Pobranie historii
+        List<Message> messages = messageRepository
+                .findByMeetingIdOrderByCreatedAtAsc(
+                        meeting.getId()
+                );
+
+        assertEquals(3, messages.size());
+
+        // Sprawdzenie kolejnosci
+        assertEquals(firstId, messages.getFirst().getId());
+        assertEquals(secondId, messages.get(1).getId());
+        assertEquals(thirdId, messages.getLast().getId());
+    }
+    // Test 10 - automatyczne generowanie numerow wiadomosci
+    @Test
+    void shouldGenerateIncreasingMessageOrder() {
+
+        Message firstMessage = new Message(
+                meeting.getId(),
+                1234,
+                null,
+                "Pierwsza wiadomosc"
+        );
+
+        Message secondMessage = new Message(
+                meeting.getId(),
+                1234,
+                null,
+                "Druga wiadomosc"
+        );
+
+        messageRepository.save(firstMessage);
+        messageRepository.save(secondMessage);
+
+        // Pobranie numeru pierwszej wiadomosci
+        Long firstOrder = jdbcTemplate.queryForObject("""
+            SELECT message_order
+            FROM session.message
+            WHERE id = ?
+            """,
+                Long.class,
+                firstMessage.getId()
+        );
+
+        // Pobranie numeru drugiej wiadomosci
+        Long secondOrder = jdbcTemplate.queryForObject("""
+            SELECT message_order
+            FROM session.message
+            WHERE id = ?
+            """,
+                Long.class,
+                secondMessage.getId()
+        );
+
+        assertNotNull(firstOrder);
+        assertNotNull(secondOrder);
+
+        assertTrue(secondOrder > firstOrder);
+    }
 }

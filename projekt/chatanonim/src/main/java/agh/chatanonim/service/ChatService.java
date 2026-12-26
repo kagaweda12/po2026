@@ -20,22 +20,25 @@ public class ChatService {
     private final MeetingRepository meetingRepository;
     private final AnonymousParticipantService participantService;
     private final ChatProperties chatProperties;
+    private final AntiSpamService antiSpamService;
 
     // Konstruktor
     public ChatService(
             MessageRepository messageRepository,
             MeetingRepository meetingRepository,
             AnonymousParticipantService participantService,
-            ChatProperties chatProperties) {
+            ChatProperties chatProperties,
+            AntiSpamService antiSpamService) {
 
         this.messageRepository = messageRepository;
         this.meetingRepository = meetingRepository;
         this.participantService = participantService;
         this.chatProperties = chatProperties;
+        this.antiSpamService = antiSpamService;
     }
 
     // Wysylanie pytania przez uczestnika
-    @Transactional
+    @Transactional(noRollbackFor = SpamDetectedException.class)
     public Message sendQuestion(
             UUID meetingId,
             String token,
@@ -52,16 +55,16 @@ public class ChatService {
                 ));
 
         // Sprawdzenie czy czat jest aktywny
-        if (meeting.getStatus() != MeetingStatus.CHAT) {
-
-            throw new IllegalStateException(
-                    "Czat nie jest aktywny"
-            );
-        }
+        validateChatStatus(meeting);
 
         // Weryfikacja tokenu i pobranie anonimowego ID
         int anonymousId = participantService
                 .authenticateParticipant(meetingId, token);
+
+        // Sprawdzenie limitu antyspamowego
+        antiSpamService.checkMessageLimit(
+                meetingId, anonymousId
+        );
 
         // Utworzenie wiadomosci
         Message message = new Message(
@@ -99,26 +102,21 @@ public class ChatService {
 
         return correctText;
     }
-    // Pobranie spotkania i sprawdzenie aktywnosci czatu
+    // Pobranie aktywnego czatu z blokada wspoldzielona
     private Meeting getActiveChat(UUID meetingId) {
 
         Meeting meeting = meetingRepository
-                .findById(meetingId)
+                .findByIdForShare(meetingId)
                 .orElseThrow(() -> new SecurityException(
                         "Brak dostepu do spotkania"
                 ));
 
-        if (meeting.getStatus() != MeetingStatus.CHAT) {
-
-            throw new IllegalStateException(
-                    "Czat nie jest aktywny"
-            );
-        }
+        validateChatStatus(meeting);
 
         return meeting;
     }
     // Pobieranie historii czatu przez uczestnika
-    @Transactional(readOnly = true)
+    @Transactional
     public List<Message> getMessagesForParticipant(
             UUID meetingId,
             String token) {
@@ -138,54 +136,37 @@ public class ChatService {
                 );
     }
     // Pobieranie historii czatu przez prowadzacego
-    @Transactional(readOnly = true)
+    @Transactional
     public List<Message> getMessagesForHost(
             UUID meetingId,
             UUID hostId) {
 
-        // Sprawdzenie aktywnosci czatu
+        // Pobranie aktywnego czatu
         Meeting meeting = getActiveChat(meetingId);
 
         // Sprawdzenie uprawnien prowadzacego
-        if (!meeting.getHostId().equals(hostId)) {
+        validateHost(meeting, hostId);
 
-            throw new SecurityException(
-                    "Brak uprawnien do tego spotkania"
-            );
-        }
-
-        // Pobranie wszystkich wiadomosci spotkania
+        // Pobranie historii wiadomosci
         return messageRepository
                 .findByMeetingIdOrderByCreatedAtAsc(
                         meetingId
                 );
     }
-    // Sprawdzenie uprawnien prowadzacego i aktywnosci czatu
+    // Sprawdzenie mozliwosci wyslania wiadomosci
+// przez prowadzacego
     private void validateHostForSending(
             UUID meetingId, UUID hostId) {
 
-        // Zablokowanie rekordu spotkania
         Meeting meeting = meetingRepository
                 .findByIdForUpdate(meetingId)
                 .orElseThrow(() -> new SecurityException(
                         "Brak dostepu do spotkania"
                 ));
 
-        // Sprawdzenie wlasciciela spotkania
-        if (!meeting.getHostId().equals(hostId)) {
+        validateHost(meeting, hostId);
 
-            throw new SecurityException(
-                    "Brak uprawnien do tego spotkania"
-            );
-        }
-
-        // Sprawdzenie statusu spotkania
-        if (meeting.getStatus() != MeetingStatus.CHAT) {
-
-            throw new IllegalStateException(
-                    "Czat nie jest aktywny"
-            );
-        }
+        validateChatStatus(meeting);
     }
     // Wysylanie samodzielnej wiadomosci prowadzacego
     @Transactional
@@ -270,5 +251,25 @@ public class ChatService {
         messageRepository.save(reply);
 
         return reply;
+    }
+    // Sprawdzenie czy czat jest aktywny
+    private void validateChatStatus(Meeting meeting) {
+
+        if (meeting.getStatus() != MeetingStatus.CHAT) {
+
+            throw new IllegalStateException(
+                    "Czat nie jest aktywny"
+            );
+        }
+    }
+    // Sprawdzenie uprawnien prowadzacego
+    private void validateHost(Meeting meeting, UUID hostId) {
+
+        if (!meeting.getHostId().equals(hostId)) {
+
+            throw new SecurityException(
+                    "Brak uprawnien do tego spotkania"
+            );
+        }
     }
 }

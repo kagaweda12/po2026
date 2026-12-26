@@ -178,7 +178,7 @@ class RegistrationServiceTest {
                         meeting.getId(), hostId);
 
         assertEquals(RegistrationStatus.ACCEPTED,
-                registrations.get(0).getStatus());
+                registrations.getFirst().getStatus());
     }
 
     // Test 9 - odrzucenie uczestnika
@@ -200,7 +200,7 @@ class RegistrationServiceTest {
                         meeting.getId(), hostId);
 
         assertEquals(RegistrationStatus.REJECTED,
-                registrations.get(0).getStatus());
+                registrations.getFirst().getStatus());
     }
 
     // Test 10 - ponowne rozpatrzenie zgloszenia

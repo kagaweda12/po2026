@@ -3,6 +3,7 @@ package agh.chatanonim.repository;
 import agh.chatanonim.model.AnonymousParticipant;
 import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
+import agh.chatanonim.model.BlockReason;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -151,9 +152,11 @@ class AnonymousParticipantRepositoryTest {
 
         participantRepository.save(participant);
 
-        // Zablokowanie uczestnika
         participantRepository.blockParticipant(
-                meeting.getId(), 1234);
+                meeting.getId(),
+                1234,
+                BlockReason.MANUAL
+        );
 
         Optional<AnonymousParticipant> result =
                 participantRepository.findByMeetingIdAndAnonymousId(
@@ -161,5 +164,136 @@ class AnonymousParticipantRepositoryTest {
 
         assertTrue(result.isPresent());
         assertTrue(result.get().isBlocked());
+        assertEquals(
+                BlockReason.MANUAL,
+                result.get().getBlockReason()
+        );
+    }
+    @Test
+    void shouldSaveAndReadSpamBlockReason() {
+
+        AnonymousParticipant participant =
+                new AnonymousParticipant(
+                        meeting.getId(), 1234, hash1
+                );
+
+        participantRepository.save(participant);
+
+        participantRepository.blockParticipant(
+                meeting.getId(),
+                1234,
+                BlockReason.SPAM
+        );
+
+        AnonymousParticipant savedParticipant =
+                participantRepository
+                        .findByMeetingIdAndAnonymousId(
+                                meeting.getId(), 1234
+                        )
+                        .orElseThrow();
+
+        assertTrue(savedParticipant.isBlocked());
+
+        assertEquals(
+                BlockReason.SPAM,
+                savedParticipant.getBlockReason()
+        );
+    }
+    @Test
+    void shouldPreserveOriginalBlockReasonInDatabase() {
+
+        AnonymousParticipant participant =
+                new AnonymousParticipant(
+                        meeting.getId(), 1234, hash1
+                );
+
+        participantRepository.save(participant);
+
+        // Pierwsza blokada automatyczna
+        participantRepository.blockParticipant(
+                meeting.getId(),
+                1234,
+                BlockReason.SPAM
+        );
+
+        // Ponowna blokada reczna
+        participantRepository.blockParticipant(
+                meeting.getId(),
+                1234,
+                BlockReason.MANUAL
+        );
+
+        AnonymousParticipant savedParticipant =
+                participantRepository
+                        .findByMeetingIdAndAnonymousId(
+                                meeting.getId(), 1234
+                        )
+                        .orElseThrow();
+
+        assertEquals(
+                BlockReason.SPAM,
+                savedParticipant.getBlockReason()
+        );
+    }
+    @Test
+    void shouldRejectInvalidBlockReason() {
+
+        AnonymousParticipant participant =
+                new AnonymousParticipant(
+                        meeting.getId(), 1234, hash1
+                );
+
+        participantRepository.save(participant);
+
+        // Brak przyczyny
+        assertThrows(IllegalArgumentException.class, () ->
+                participantRepository.blockParticipant(
+                        meeting.getId(), 1234, null
+                )
+        );
+
+        // UNKNOWN jest przeznaczone dla starszych danych
+        assertThrows(IllegalArgumentException.class, () ->
+                participantRepository.blockParticipant(
+                        meeting.getId(), 1234, BlockReason.UNKNOWN
+                )
+        );
+
+        AnonymousParticipant savedParticipant =
+                participantRepository
+                        .findByMeetingIdAndAnonymousId(
+                                meeting.getId(), 1234
+                        )
+                        .orElseThrow();
+
+        assertFalse(savedParticipant.isBlocked());
+        assertNull(savedParticipant.getBlockReason());
+    }
+    @Test
+    void shouldReadUnknownBlockReason() {
+
+        AnonymousParticipant participant =
+                new AnonymousParticipant(
+                        meeting.getId(),
+                        1234,
+                        hash1,
+                        BlockReason.UNKNOWN
+                );
+
+        participantRepository.save(participant);
+
+        AnonymousParticipant savedParticipant =
+                participantRepository
+                        .findByMeetingIdAndAnonymousId(
+                                meeting.getId(), 1234
+                        )
+                        .orElseThrow();
+
+        assertTrue(savedParticipant.isBlocked());
+
+        assertEquals(
+                BlockReason.UNKNOWN,
+                savedParticipant.getBlockReason()
+        );
     }
 }

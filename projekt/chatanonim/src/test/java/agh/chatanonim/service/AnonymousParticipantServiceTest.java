@@ -66,10 +66,10 @@ class AnonymousParticipantServiceTest {
 
         assertEquals(1, participants.size());
 
-        assertFalse(participants.get(0).isBlocked());
+        assertFalse(participants.getFirst().isBlocked());
 
         assertEquals(meeting.getId(),
-                participants.get(0).getMeetingId());
+                participants.getFirst().getMeetingId());
     }
 
     // Test 2 - poprawny zakres anonimowego ID
@@ -80,7 +80,7 @@ class AnonymousParticipantServiceTest {
                 participantRepository.findByMeetingId(
                         meeting.getId());
 
-        int id = participants.get(0).getAnonymousId();
+        int id = participants.getFirst().getAnonymousId();
 
         assertTrue(id >= 1000 && id <= 9999);
     }
@@ -99,7 +99,7 @@ class AnonymousParticipantServiceTest {
         assertEquals(2, participants.size());
 
         assertNotEquals(
-                participants.get(0).getAnonymousId(),
+                participants.getFirst().getAnonymousId(),
                 participants.get(1).getAnonymousId());
     }
 
@@ -123,7 +123,7 @@ class AnonymousParticipantServiceTest {
                         meeting.getId());
 
         AnonymousParticipant participant =
-                participants.get(0);
+                participants.getFirst();
 
         String savedHash = participant.getTokenHash();
 
@@ -147,7 +147,7 @@ class AnonymousParticipantServiceTest {
 
         AnonymousParticipant participant =
                 participantRepository.findByMeetingId(
-                        meeting.getId()).get(0);
+                        meeting.getId()).getFirst();
 
         assertEquals(participant.getAnonymousId(), anonymousId);
     }
@@ -238,7 +238,7 @@ class AnonymousParticipantServiceTest {
                         meeting.getId(), token);
 
         int expectedId = participantRepository.findByMeetingId(
-                meeting.getId()).get(0).getAnonymousId();
+                meeting.getId()).getFirst().getAnonymousId();
 
         assertEquals(expectedId, anonymousId);
     }
@@ -332,7 +332,7 @@ class AnonymousParticipantServiceTest {
 
         int anonymousId = participantRepository
                 .findByMeetingId(meeting.getId())
-                .get(0)
+                .getFirst()
                 .getAnonymousId();
 
         assertThrows(IllegalStateException.class, () -> {
@@ -439,5 +439,80 @@ class AnonymousParticipantServiceTest {
                 .orElseThrow();
 
         assertFalse(participant.isBlocked());
+    }
+    @Test
+    void shouldAutomaticallyBlockParticipantForSpam() {
+
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT
+        );
+
+        int anonymousId = participantService
+                .authenticateParticipant(
+                        meeting.getId(), token
+                );
+
+        // Automatyczne zablokowanie uczestnika
+        participantService.blockParticipantForSpam(
+                meeting.getId(), anonymousId
+        );
+
+        // Odczyt uczestnika z bazy
+        AnonymousParticipant participant = participantRepository
+                .findByMeetingIdAndAnonymousId(
+                        meeting.getId(), anonymousId
+                )
+                .orElseThrow();
+
+        assertTrue(participant.isBlocked());
+
+        // Ponowna proba uzyskania dostepu
+        assertThrows(SecurityException.class, () ->
+                participantService.authenticateParticipant(
+                        meeting.getId(), token
+                )
+        );
+    }
+    @Test
+    void shouldRejectSpamBlockingDuringRegistration() {
+
+        AnonymousParticipant participant = participantRepository
+                .findByMeetingId(meeting.getId())
+                .getFirst();
+
+        assertThrows(IllegalStateException.class, () ->
+                participantService.blockParticipantForSpam(
+                        meeting.getId(),
+                        participant.getAnonymousId()
+                )
+        );
+    }
+    @Test
+    void shouldRejectSurveyAccessAfterSpamBlock() {
+
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.CHAT
+        );
+
+        int anonymousId = participantService
+                .authenticateParticipant(
+                        meeting.getId(), token
+                );
+
+        participantService.blockParticipantForSpam(
+                meeting.getId(), anonymousId
+        );
+
+        // Zakonczenie czatu i rozpoczecie ankiety
+        meetingRepository.updateStatus(
+                meeting.getId(), MeetingStatus.SURVEY
+        );
+
+        // Zablokowany uczestnik nie moze sie uwierzytelnic
+        assertThrows(SecurityException.class, () ->
+                participantService.authenticateParticipant(
+                        meeting.getId(), token
+                )
+        );
     }
 }

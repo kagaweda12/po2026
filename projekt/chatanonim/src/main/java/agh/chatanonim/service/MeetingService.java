@@ -110,4 +110,23 @@ public class MeetingService {
                     "Status spotkania zostal juz zmieniony");
         }
     }
+    // Zakonczenie czatu i przejscie do fazy ankiety
+    @Transactional
+    public void endChat(UUID meetingId, UUID hostId) {
+
+        // Sprawdzenie danych wejsciowych
+        if (meetingId == null || hostId == null) {
+
+            throw new IllegalArgumentException(
+                    "Brak identyfikatora spotkania lub prowadzacego"
+            );
+        }
+
+        // Kontrolowana zmiana statusu spotkania
+        changeStatus(
+                meetingId,
+                hostId,
+                MeetingStatus.SURVEY
+        );
+    }
 }

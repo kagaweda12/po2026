@@ -150,10 +150,10 @@ class RegistrationRepositoryTest {
 
         assertEquals(1, accepted.size());
 
-        assertEquals(r1.getId(), accepted.get(0).getId());
+        assertEquals(r1.getId(), accepted.getFirst().getId());
 
         assertEquals(RegistrationStatus.ACCEPTED,
-                accepted.get(0).getStatus());
+                accepted.getFirst().getStatus());
     }
     @Test
     void shouldDeleteRegistrationsOnlyForSelectedMeeting() {

@@ -51,14 +51,20 @@ public class MessageRepository {
         return results.stream().findFirst();
     }
 
-    public List<Message> findByMeetingIdOrderByCreatedAtAsc(UUID meetingId) {
+    // Pobranie historii wiadomosci w kolejnosci chronologicznej
+    public List<Message> findByMeetingIdOrderByCreatedAtAsc(
+            UUID meetingId) {
+
         String sql = """
-                SELECT id, meeting_id, author_id, reply_to_id, text
-                FROM session.message
-                WHERE meeting_id = ?
-                ORDER BY created_at ASC
-                """;
-        return jdbcTemplate.query(sql, messageRowMapper, meetingId);
+            SELECT id, meeting_id, author_id, reply_to_id, text
+            FROM session.message
+            WHERE meeting_id = ?
+            ORDER BY created_at ASC, message_order ASC
+            """;
+
+        return jdbcTemplate.query(
+                sql, messageRowMapper, meetingId
+        );
     }
 
     public int countRecentMessagesByAuthor(UUID meetingId, int authorId, int seconds) {

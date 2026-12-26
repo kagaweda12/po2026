@@ -98,13 +98,15 @@ EXCEPTION WHEN check_violation THEN
         NULL;
 END;
 
-UPDATE session.anonymous_participant SET blocked = TRUE
+UPDATE session.anonymous_participant
+SET blocked = TRUE, block_reason = 'MANUAL'
 WHERE meeting_id = a AND anonymous_id = 4821;
 IF (SELECT blocked FROM session.anonymous_participant
     WHERE meeting_id = a AND anonymous_id = 4821) IS DISTINCT FROM TRUE THEN
         RAISE EXCEPTION 'Nie udalo sie zablokowac uczestnika';
 END IF;
-UPDATE session.anonymous_participant SET blocked = FALSE
+UPDATE session.anonymous_participant
+SET blocked = FALSE, block_reason = NULL
 WHERE meeting_id = a AND anonymous_id = 4821;
 RAISE NOTICE 'OK 3 - anonimowe sesje';
 

@@ -57,7 +57,8 @@ GRANT DELETE
 
 -- Blokowanie uczestnikow
 
-GRANT UPDATE (blocked)
+-- Blokowanie uczestnikow i zapis przyczyny
+GRANT UPDATE (blocked, block_reason)
     ON session.anonymous_participant
     TO chatanonim_app;
 

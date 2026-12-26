@@ -17,6 +17,25 @@ Serwer korzysta z Javy 21, Spring Boot 4.2.0, Spring JDBC i PostgreSQL. Repozyto
 
 Błąd wysyłki wycofuje zmiany w bazie. Zgłoszenia pozostają dostępne do ponownej próby. Prowadzący musi ponownie uruchomić start. Wycofanie transakcji nie cofnie już wysłanych e-maili. Tokeny z wycofanej próby nie mają ważnego wpisu w bazie.
 
+## Etap 4 z 8 — czat i moderacja
+
+W stanie `CHAT` uczestnik podaje token, a serwer ustala jego anonimowy numer. Uczestnik może zadać pytanie i odczytać historię spotkania. Prowadzący może też wysłać ogłoszenie lub wielokrotnie odpowiedzieć na pytanie uczestnika z tego samego spotkania. Treść po usunięciu skrajnych białych znaków musi mieć od 1 do 2000 znaków według Java String.length().
+
+| Parametr | Domyślnie | Zastosowanie |
+| --- | ---: | --- |
+| `chat.max-message-length` | 2000 | Limit treści dla obu ról |
+| `chat.max-messages` | 3 | Liczba pytań uczestnika w oknie czasowym |
+| `chat.time-window-seconds` | 60 | Długość okna w sekundach |
+
+Czwarte pytanie w tym samym oknie powoduje blokadę `SPAM` w danym spotkaniu. Serwer odrzuca pytanie i zachowuje wcześniejsze wiadomości. Wyjątek `SpamDetectedException` nie wycofuje blokady. Upływ 60 sekund nie odblokowuje uczestnika. Limit częstotliwości nie obejmuje prowadzącego.
+
+Blokada ręczna ma powód `MANUAL`. Wartość `UNKNOWN` oznacza starszą blokadę bez zapisanego powodu. Kolejna próba blokady zachowuje pierwszy powód. Zablokowany uczestnik traci dostęp do historii i wysyłania pytań.
+
+Historia jest sortowana według `created_at`, a przy takim samym czasie według `message_order`. Odczyt używa blokady współdzielonej wiersza spotkania. Wysłanie pytania i zakończenie czatu wymagają blokady wyłącznej. Po wywołaniu `endChat` przez właściciela stan zmienia się na `SURVEY`. Odczyt i zapis czatu są wtedy zamknięte.
+
+- [Klasy obsługujące czat](uml/06-diagram-klas-etap4.puml)
+- [Przebieg wysyłania pytania](uml/07-antyspam.puml)
+
 ## Struktura projektu
 
 - [chatanonim](chatanonim/) — moduł Maven, kod serwera i testy.
@@ -44,6 +63,14 @@ CREATE DATABASE chatanonim_test;
 5. Wykonaj raz [06-privacy-settings.sql](database/06-privacy-settings.sql) dla obu baz. Ustawienia obowiązują dla nowych połączeń roli aplikacji.
 
 Spring nie tworzy tabel automatycznie. Skrypt `03-cleanup.sql` służy do usuwania starych danych demonstracyjnych. Pomiń go podczas instalacji.
+
+### Aktualizacja starszej bazy
+
+Skrypty 07–09 dotyczą starszych instalacji. Sprawdź osobno stan obu baz. Jeśli aktualny schemat i uprawnienia z plików 01 i 04 zawierają już te zmiany, pomiń migracje.
+
+1. `07-message-host-support.sql` umożliwia ogłoszenia prowadzącego.
+2. `08-message-indexes.sql` dodaje kolejność wiadomości i indeksy historii oraz antyspamu. Skrypt wymaga pustej tabeli wiadomości. Jeśli zawiera dane, przerwij aktualizację i przygotuj migrację zachowującą historię.
+3. `09-participant-block-reason.sql` dodaje powód blokady i aktualizuje uprawnienia. W tabeli uczestników rola aplikacji może zmieniać tylko `blocked` i `block_reason`.
 
 ## Testy i uruchomienie w PowerShell
 
@@ -80,4 +107,4 @@ Usunięcie zgłoszeń dotyczy aktywnych tabel. Osobnej kontroli wymagają kopie 
 
 ## Dalsze prace
 
-Pozostają m.in. integracja poczty, obsługa wiadomości i antyspamu, interfejs klienta, ankiety oraz raport końcowy. Przed wdrożeniem wysyłki trzeba sprawdzić scenariusz częściowego dostarczenia zaproszeń i ponownej próby.
+Etap 4 obejmie jeszcze uwierzytelnienie prowadzącego, REST API, WebSocket i szyfrowanie połączeń HTTPS/WSS. Obecne sprawdzenie identyfikatora właściciela w serwisie samo nie potwierdza tożsamości klienta. Etap 5 obejmie obsługę ankiet i ich usuwanie. Pozostają także integracja poczty, aplikacja kliencka i raport końcowy.

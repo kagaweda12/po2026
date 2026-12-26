@@ -438,13 +438,13 @@ class ChatServiceTest {
         assertEquals(1, messages.size());
 
         assertEquals(question.getId(),
-                messages.get(0).getId());
+                messages.getFirst().getId());
 
         assertEquals("Testowe pytanie",
-                messages.get(0).getText());
+                messages.getFirst().getText());
 
         assertEquals(anonymousId,
-                messages.get(0).getAuthorId());
+                messages.getFirst().getAuthorId());
     }
     @Test
     void shouldReturnEmptyChatHistory() {
@@ -542,10 +542,10 @@ class ChatServiceTest {
         assertEquals(1, secondHistory.size());
 
         assertEquals(firstMessage.getId(),
-                firstHistory.get(0).getId());
+                firstHistory.getFirst().getId());
 
         assertEquals(secondMessage.getId(),
-                secondHistory.get(0).getId());
+                secondHistory.getFirst().getId());
     }
     @Test
     void shouldAllowParticipantsToReadEachOthersMessages() {
@@ -661,7 +661,7 @@ class ChatServiceTest {
         assertEquals(2, messages.size());
 
         assertEquals("Starsza wiadomosc",
-                messages.get(0).getText());
+                messages.getFirst().getText());
 
         assertEquals("Nowsza wiadomosc",
                 messages.get(1).getText());
@@ -1109,4 +1109,223 @@ class ChatServiceTest {
         assertEquals("Tak, mozna",
                 savedReply.getText());
     }
+    @Test
+    void shouldEndChatSuccessfully() {
+
+        meetingService.endChat(
+                meeting.getId(), hostId
+        );
+
+        Meeting updatedMeeting = meetingRepository
+                .findById(meeting.getId())
+                .orElseThrow();
+
+        assertEquals(
+                MeetingStatus.SURVEY,
+                updatedMeeting.getStatus()
+        );
+    }
+    @Test
+    void shouldRejectEndingChatByAnotherHost() {
+
+        UUID anotherHostId = UUID.randomUUID();
+
+        assertThrows(SecurityException.class, () ->
+                meetingService.endChat(
+                        meeting.getId(), anotherHostId
+                )
+        );
+
+        // Status spotkania nie powinien sie zmienic
+        Meeting updatedMeeting = meetingRepository
+                .findById(meeting.getId())
+                .orElseThrow();
+
+        assertEquals(
+                MeetingStatus.CHAT,
+                updatedMeeting.getStatus()
+        );
+    }
+    @Test
+    void shouldNotAllowEndingChatTwice() {
+
+        meetingService.endChat(
+                meeting.getId(), hostId
+        );
+
+        assertThrows(IllegalStateException.class, () ->
+                meetingService.endChat(
+                        meeting.getId(), hostId
+                )
+        );
+    }
+    @Test
+    void shouldPreventSendingQuestionsAfterEndingChat() {
+
+        meetingService.endChat(
+                meeting.getId(), hostId
+        );
+
+        assertThrows(IllegalStateException.class, () ->
+                chatService.sendQuestion(
+                        meeting.getId(),
+                        token,
+                        "Pytanie po zakonczeniu czatu"
+                )
+        );
+
+        assertTrue(messageRepository
+                .findByMeetingIdOrderByCreatedAtAsc(
+                        meeting.getId()
+                ).isEmpty());
+    }
+    @Test
+    void shouldPreserveMessagesAfterEndingChat() {
+
+        // Wyslanie pytania
+        Message question = chatService.sendQuestion(
+                meeting.getId(),
+                token,
+                "Kiedy odbeda sie konsultacje?"
+        );
+
+        // Odpowiedz prowadzacego
+        Message reply = chatService.replyToQuestion(
+                meeting.getId(),
+                hostId,
+                question.getId(),
+                "W poniedzialek"
+        );
+
+        // Zakonczenie czatu
+        meetingService.endChat(
+                meeting.getId(), hostId
+        );
+
+        // Pobranie wiadomosci bezposrednio z repozytorium
+        List<Message> messages = messageRepository
+                .findByMeetingIdOrderByCreatedAtAsc(
+                        meeting.getId()
+                );
+
+        assertEquals(2, messages.size());
+
+        assertTrue(messages.stream()
+                .anyMatch(m -> m.getId()
+                        .equals(question.getId())));
+
+        assertTrue(messages.stream()
+                .anyMatch(m -> m.getId()
+                        .equals(reply.getId())));
+    }
+    @Test
+    void shouldAllowAuthenticationAfterEndingChat() {
+
+        meetingService.endChat(
+                meeting.getId(), hostId
+        );
+
+        int participantId = participantService
+                .authenticateParticipant(
+                        meeting.getId(), token
+                );
+
+        assertEquals(anonymousId, participantId);
+    }
+    @Test
+    void shouldRejectEndingChatDuringRegistration() {
+
+        Meeting newMeeting = meetingService.createMeeting(
+                "Spotkanie podczas rejestracji", hostId
+        );
+
+        assertThrows(IllegalStateException.class, () ->
+                meetingService.endChat(
+                        newMeeting.getId(), hostId
+                )
+        );
+
+        Meeting updatedMeeting = meetingRepository
+                .findById(newMeeting.getId())
+                .orElseThrow();
+
+        assertEquals(
+                MeetingStatus.REGISTRATION,
+                updatedMeeting.getStatus()
+        );
+    }
+    @Test
+    void shouldRejectEndingNonExistingChat() {
+
+        UUID nonExistingMeetingId = UUID.randomUUID();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                meetingService.endChat(
+                        nonExistingMeetingId, hostId
+                )
+        );
+    }
+    @Test
+    void shouldRejectEndingChatWithMissingIdentifiers() {
+
+        assertThrows(IllegalArgumentException.class, () ->
+                meetingService.endChat(null, hostId)
+        );
+
+        assertThrows(IllegalArgumentException.class, () ->
+                meetingService.endChat(meeting.getId(), null)
+        );
+    }
+    @Test
+    void shouldDisableChatHistoryAfterEndingChat() {
+
+        chatService.sendQuestion(
+                meeting.getId(), token, "Testowe pytanie"
+        );
+
+        meetingService.endChat(
+                meeting.getId(), hostId
+        );
+
+        // Uczestnik nie moze pobrac historii
+        assertThrows(IllegalStateException.class, () ->
+                chatService.getMessagesForParticipant(
+                        meeting.getId(), token
+                )
+        );
+
+        // Prowadzacy nie moze pobrac historii czatu
+        assertThrows(IllegalStateException.class, () ->
+                chatService.getMessagesForHost(
+                        meeting.getId(), hostId
+                )
+        );
+
+        // Wiadomosc nadal istnieje w bazie
+        assertEquals(1, messageRepository
+                .findByMeetingIdOrderByCreatedAtAsc(
+                        meeting.getId()
+                ).size());
+    }
+    @Test
+    void shouldKeepParticipantBlockedAfterEndingChat() {
+
+        // Zablokowanie uczestnika
+        participantService.blockParticipant(
+                meeting.getId(), anonymousId, hostId
+        );
+
+        // Zakonczenie czatu
+        meetingService.endChat(
+                meeting.getId(), hostId
+        );
+
+        // Brak mozliwosci uwierzytelnienia do ankiety
+        assertThrows(SecurityException.class, () ->
+                participantService.authenticateParticipant(
+                        meeting.getId(), token
+                )
+        );
+    }
+
 }

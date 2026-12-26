@@ -127,7 +127,7 @@ class MeetingStartRollbackTest {
 
         // Zapamiętanie tokenu z nieudanej próby
         String oldToken = tokenDeliveryService
-                .getSentTokens().get(0).token();
+                .getSentTokens().getFirst().token();
 
         // Sprawdzenie rzeczywistego rollbacku
         assertEquals(

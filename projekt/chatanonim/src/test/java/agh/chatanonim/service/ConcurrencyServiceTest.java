@@ -163,7 +163,7 @@ class ConcurrencyServiceTest {
 
             assertEquals(1, registrations.size());
 
-            assertEquals(email, registrations.get(0).getEmail());
+            assertEquals(email, registrations.getFirst().getEmail());
 
         } finally {
 

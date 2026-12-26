@@ -104,4 +104,20 @@ public class MeetingRepository {
 
         return results.stream().findFirst();
     }
+    // Pobranie spotkania ze wspoldzielona blokada odczytu
+    public Optional<Meeting> findByIdForShare(UUID id) {
+
+        String sql = """
+            SELECT id, name, host_id, status
+            FROM core.meeting
+            WHERE id = ?
+            FOR SHARE
+            """;
+
+        List<Meeting> results = jdbcTemplate.query(
+                sql, meetingRowMapper, id
+        );
+
+        return results.stream().findFirst();
+    }
 }

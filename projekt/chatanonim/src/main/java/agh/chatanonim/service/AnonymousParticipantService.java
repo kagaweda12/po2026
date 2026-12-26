@@ -3,6 +3,7 @@ package agh.chatanonim.service;
 import agh.chatanonim.model.AnonymousParticipant;
 import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
+import agh.chatanonim.model.BlockReason;
 
 import agh.chatanonim.repository.AnonymousParticipantRepository;
 import agh.chatanonim.repository.MeetingRepository;
@@ -135,43 +136,90 @@ public class AnonymousParticipantService {
         return participant.getAnonymousId();
     }
 
-    // Blokowanie uczestnika przez mechanizm antyspamowy
+    // Reczne blokowanie uczestnika przez prowadzacego
     @Transactional
     public void blockParticipant(
-            UUID meetingId, int anonymousId, UUID hostId) {
+            UUID meetingId,
+            int anonymousId,
+            UUID hostId) {
 
-        // Sprawdzenie danych wejściowych
-        if (meetingId == null || hostId == null || anonymousId <= 0) {
+        if (meetingId == null || hostId == null
+                || anonymousId <= 0) {
+
             throw new IllegalArgumentException(
-                    "Nieprawidlowe dane wejsciowe");
+                    "Nieprawidlowe dane wejsciowe"
+            );
         }
 
-        // Pobranie i zablokowanie rekordu spotkania
         Meeting meeting = meetingRepository
                 .findByIdForUpdate(meetingId)
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Spotkanie nie istnieje"));
+                        "Spotkanie nie istnieje"
+                ));
 
-        // Weryfikacja uprawnień prowadzącego
+        // Sprawdzenie uprawnien prowadzacego
         if (!meeting.getHostId().equals(hostId)) {
+
             throw new SecurityException(
-                    "Brak uprawnien do blokowania uczestnikow");
+                    "Brak uprawnien do blokowania uczestnikow"
+            );
         }
 
-        // Blokowanie możliwe tylko podczas czatu
+        blockParticipantInternal(
+                meeting, anonymousId, BlockReason.MANUAL
+        );
+    }
+    // Automatyczne blokowanie uczestnika za spam
+    @Transactional
+    void blockParticipantForSpam(
+            UUID meetingId,
+            int anonymousId) {
+
+        if (meetingId == null || anonymousId <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Nieprawidlowe dane uczestnika"
+            );
+        }
+
+        Meeting meeting = meetingRepository
+                .findByIdForUpdate(meetingId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Spotkanie nie istnieje"
+                ));
+
+        blockParticipantInternal(
+                meeting, anonymousId, BlockReason.SPAM
+        );
+    }
+    // Wspolna logika blokowania uczestnika
+    private void blockParticipantInternal(
+            Meeting meeting,
+            int anonymousId,
+            BlockReason reason) {
+
+        // Sprawdzenie statusu spotkania
         if (meeting.getStatus() != MeetingStatus.CHAT) {
+
             throw new IllegalStateException(
-                    "Blokowanie jest mozliwe tylko podczas czatu");
+                    "Blokowanie jest mozliwe tylko podczas czatu"
+            );
         }
 
         // Sprawdzenie istnienia uczestnika
-        participantRepository.findByMeetingIdAndAnonymousId(
-                        meetingId, anonymousId)
+        participantRepository
+                .findByMeetingIdAndAnonymousId(
+                        meeting.getId(), anonymousId
+                )
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Uczestnik nie istnieje"));
+                        "Uczestnik nie istnieje"
+                ));
 
-        // Zablokowanie uczestnika
+        // Zapisanie blokady wraz z przyczyna
         participantRepository.blockParticipant(
-                meetingId, anonymousId);
+                meeting.getId(),
+                anonymousId,
+                reason
+        );
     }
 }

@@ -28,7 +28,7 @@ class TestTokenDeliveryServiceTest {
         assertEquals(1, tokenDeliveryService.getSentTokens().size());
 
         TestTokenDeliveryService.SentToken sentToken =
-                tokenDeliveryService.getSentTokens().get(0);
+                tokenDeliveryService.getSentTokens().getFirst();
 
         assertEquals("student@student.agh.edu.pl", sentToken.email());
         assertEquals(meetingId, sentToken.meetingId());
@@ -49,7 +49,7 @@ class TestTokenDeliveryServiceTest {
         assertEquals(2, tokenDeliveryService.getSentTokens().size());
 
         assertEquals("token1",
-                tokenDeliveryService.getSentTokens().get(0).token());
+                tokenDeliveryService.getSentTokens().getFirst().token());
 
         assertEquals("token2",
                 tokenDeliveryService.getSentTokens().get(1).token());
