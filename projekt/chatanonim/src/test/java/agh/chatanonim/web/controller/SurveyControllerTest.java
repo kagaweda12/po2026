@@ -4,6 +4,7 @@ import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
 import agh.chatanonim.model.Survey;
 import agh.chatanonim.model.SurveyStatus;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
 import agh.chatanonim.repository.MeetingRepository;
 import agh.chatanonim.repository.SurveyRepository;
@@ -76,6 +77,7 @@ class SurveyControllerTest {
         // Przygotowanie srodowiska HTTP
         mockMvc = MockMvcBuilders
                 .webAppContextSetup(context)
+                .apply(springSecurity())
                 .build();
 
         hostId = UUID.randomUUID();
