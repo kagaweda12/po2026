@@ -3,6 +3,8 @@ package agh.chatanonim.service;
 import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
 import agh.chatanonim.repository.MeetingRepository;
+import agh.chatanonim.repository.SurveyRepository;
+
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,10 +16,15 @@ import java.util.UUID;
 public class MeetingService {
 
     private final MeetingRepository meetingRepository;
+    private final SurveyRepository surveyRepository;
 
     // Konstruktor
-    public MeetingService(MeetingRepository meetingRepository) {
+    public MeetingService(
+            MeetingRepository meetingRepository,
+            SurveyRepository surveyRepository) {
+
         this.meetingRepository = meetingRepository;
+        this.surveyRepository = surveyRepository;
     }
 
     // Tworzenie nowego spotkania
@@ -110,7 +117,7 @@ public class MeetingService {
                     "Status spotkania zostal juz zmieniony");
         }
     }
-    // Zakonczenie czatu i przejscie do fazy ankiety
+    // Zakonczenie czatu i utworzenie ankiet
     @Transactional
     public void endChat(UUID meetingId, UUID hostId) {
 
@@ -128,5 +135,8 @@ public class MeetingService {
                 hostId,
                 MeetingStatus.SURVEY
         );
+
+        // Utworzenie ankiet dla aktywnych uczestnikow
+        surveyRepository.createSurveysForMeeting(meetingId);
     }
 }

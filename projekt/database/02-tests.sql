@@ -285,7 +285,199 @@ END IF;
 
 RAISE NOTICE 'OK 7 - uprawnienia';
 
-RAISE NOTICE 'Wszystkie 7 grup testow SQL zaliczone';
+-- 8. Konta prowadzacych i uprawnienia
+
+IF NOT has_table_privilege(
+        current_user,
+        'core.host_account',
+        'SELECT'
+    )
+
+    OR has_any_column_privilege(
+        current_user,
+        'core.host_account',
+        'INSERT'
+    )
+
+    OR has_any_column_privilege(
+        current_user,
+        'core.host_account',
+        'UPDATE'
+    )
+
+    OR has_table_privilege(
+        current_user,
+        'core.host_account',
+        'DELETE'
+    )
+
+    OR has_table_privilege(
+        current_user,
+        'core.host_account',
+        'TRUNCATE'
+    ) THEN
+
+    RAISE EXCEPTION
+        'Niepoprawne uprawnienia do kont prowadzacych';
+
+END IF;
+
+-- Sprawdzenie mozliwosci odczytu kont
+
+PERFORM id, username, password_hash, enabled
+FROM core.host_account
+LIMIT 1;
+
+END;
+$$;
+
+-- Powrot do roli administratora
+RESET ROLE;
+
+DO $$
+DECLARE
+host_test UUID := gen_random_uuid();
+
+    login_test TEXT :=
+        'test_' || replace(gen_random_uuid()::text, '-', '');
+
+    enabled_test BOOLEAN;
+
+BEGIN
+
+    -- Utworzenie testowego konta
+
+INSERT INTO core.host_account (
+    id,
+    username,
+    password_hash
+)
+VALUES (
+           host_test,
+           login_test,
+           'TEST_HASH_ONLY'
+       );
+
+-- Sprawdzenie domyslnej aktywnosci konta
+
+SELECT enabled
+INTO enabled_test
+FROM core.host_account
+WHERE id = host_test;
+
+IF enabled_test IS DISTINCT FROM TRUE THEN
+
+        RAISE EXCEPTION
+            'Niepoprawna domyslna aktywnosc konta';
+
+END IF;
+
+    -- Powtorzony login
+
+BEGIN
+
+INSERT INTO core.host_account (
+    id, username, password_hash
+)
+VALUES (
+           gen_random_uuid(),
+           login_test,
+           'TEST_HASH_ONLY'
+       );
+
+RAISE EXCEPTION
+            'Zaakceptowano powtorzony login';
+
+EXCEPTION
+        WHEN unique_violation THEN
+            NULL;
+END;
+
+    -- Zbyt krotki login
+
+BEGIN
+
+INSERT INTO core.host_account (
+    id, username, password_hash
+)
+VALUES (
+           gen_random_uuid(),
+           'ab',
+           'TEST_HASH_ONLY'
+       );
+
+RAISE EXCEPTION
+            'Zaakceptowano zbyt krotki login';
+
+EXCEPTION
+        WHEN check_violation THEN
+            NULL;
+END;
+
+    -- Niedozwolone znaki w loginie
+
+BEGIN
+
+INSERT INTO core.host_account (
+    id, username, password_hash
+)
+VALUES (
+           gen_random_uuid(),
+           'test@host',
+           'TEST_HASH_ONLY'
+       );
+
+RAISE EXCEPTION
+            'Zaakceptowano niedozwolone znaki';
+
+EXCEPTION
+        WHEN check_violation THEN
+            NULL;
+END;
+
+    -- Pusty skrot hasla
+
+BEGIN
+
+INSERT INTO core.host_account (
+    id, username, password_hash
+)
+VALUES (
+           gen_random_uuid(),
+           login_test || '_2',
+           '   '
+       );
+
+RAISE EXCEPTION
+            'Zaakceptowano pusty skrot hasla';
+
+EXCEPTION
+        WHEN check_violation THEN
+            NULL;
+END;
+
+    -- Dezaktywacja konta
+
+UPDATE core.host_account
+SET enabled = FALSE
+WHERE id = host_test;
+
+SELECT enabled
+INTO enabled_test
+FROM core.host_account
+WHERE id = host_test;
+
+IF enabled_test IS DISTINCT FROM FALSE THEN
+
+        RAISE EXCEPTION
+            'Nie udalo sie dezaktywowac konta';
+
+END IF;
+
+    RAISE NOTICE 'OK 8 - konta prowadzacych';
+
+    RAISE NOTICE
+        'Wszystkie 8 grup testow SQL zaliczone';
 
 END;
 $$;

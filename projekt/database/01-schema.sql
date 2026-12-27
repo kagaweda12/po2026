@@ -6,6 +6,31 @@ CREATE SCHEMA IF NOT EXISTS core;
 CREATE SCHEMA IF NOT EXISTS registration;
 CREATE SCHEMA IF NOT EXISTS session;
 
+-- Konta prowadzacych
+
+CREATE TABLE core.host_account (
+
+                                   id UUID PRIMARY KEY,
+
+                                   username VARCHAR(64) NOT NULL,
+
+                                   password_hash TEXT NOT NULL,
+
+                                   enabled BOOLEAN NOT NULL DEFAULT TRUE,
+
+                                   CONSTRAINT host_account_username_unique
+                                       UNIQUE (username),
+
+                                   CONSTRAINT host_account_username_check
+                                       CHECK (
+                                           username ~ '^[a-z0-9._-]{3,64}$'
+),
+
+    CONSTRAINT host_account_password_hash_check
+        CHECK (
+            TRIM(password_hash) <> ''
+        )
+);
 CREATE TABLE core.meeting (
     id UUID PRIMARY KEY,
     name TEXT NOT NULL,
