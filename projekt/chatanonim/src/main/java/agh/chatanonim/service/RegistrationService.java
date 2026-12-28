@@ -20,17 +20,14 @@ public class RegistrationService {
 
     private final RegistrationRepository registrationRepository;
     private final MeetingRepository meetingRepository;
-    private final MeetingService meetingService;
 
     // Konstruktor
     public RegistrationService(
             RegistrationRepository registrationRepository,
-            MeetingRepository meetingRepository,
-            MeetingService meetingService) {
+            MeetingRepository meetingRepository) {
 
         this.registrationRepository = registrationRepository;
         this.meetingRepository = meetingRepository;
-        this.meetingService = meetingService;
     }
 
     // Rejestracja nowego uczestnika
@@ -41,11 +38,11 @@ public class RegistrationService {
 
         checkRegistrationOpen(meetingId);
 
+        // Kontrola ponownej rejestracji
         if (registrationRepository.existsByMeetingIdAndEmail(
                 meetingId, correctEmail)) {
 
-            throw new IllegalStateException(
-                    "Uczestnik jest juz zarejestrowany");
+            throw new DuplicateRegistrationException();
         }
 
         Registration registration =
@@ -59,15 +56,13 @@ public class RegistrationService {
     // Pobieranie listy zgloszen przez prowadzacego
     @Transactional
     public List<Registration> getRegistrations(
-            UUID meetingId, UUID hostId) {
+            UUID meetingId,
+            UUID hostId) {
 
-        checkRegistrationOpen(meetingId);
-
-        meetingService.validateHost(meetingId, hostId);
+        checkHostRegistrationOpen(meetingId, hostId);
 
         return registrationRepository.findByMeetingId(meetingId);
     }
-
     // Akceptacja uczestnika
     @Transactional
     public void acceptRegistration(
@@ -99,9 +94,7 @@ public class RegistrationService {
             UUID hostId,
             RegistrationStatus newStatus) {
 
-        checkRegistrationOpen(meetingId);
-
-        meetingService.validateHost(meetingId, hostId);
+        checkHostRegistrationOpen(meetingId, hostId);
 
         Registration registration =
                 registrationRepository.findById(registrationId)
@@ -125,6 +118,42 @@ public class RegistrationService {
 
         registrationRepository.updateStatus(
                 registrationId, newStatus);
+    }
+
+    // Sprawdzenie wlasciciela i otwartej rejestracji
+    private void checkHostRegistrationOpen(
+            UUID meetingId,
+            UUID hostId) {
+
+        if (meetingId == null || hostId == null) {
+
+            throw new SecurityException(
+                    "Brak dostepu do spotkania"
+            );
+        }
+
+        // Pobranie spotkania z blokada
+        Meeting meeting = meetingRepository
+                .findByIdForUpdate(meetingId)
+                .orElseThrow(() -> new SecurityException(
+                        "Brak dostepu do spotkania"
+                ));
+
+        // Sprawdzenie wlasciciela
+        if (!meeting.getHostId().equals(hostId)) {
+
+            throw new SecurityException(
+                    "Brak dostepu do spotkania"
+            );
+        }
+
+        // Sprawdzenie etapu spotkania
+        if (meeting.getStatus() != MeetingStatus.REGISTRATION) {
+
+            throw new IllegalStateException(
+                    "Rejestracja jest zamknieta"
+            );
+        }
     }
 
     // Sprawdzenie poprawnosci adresu email

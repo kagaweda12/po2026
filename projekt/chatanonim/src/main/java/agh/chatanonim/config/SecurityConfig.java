@@ -29,20 +29,29 @@ public class SecurityConfig {
 
         var matcher = PathPatternRequestMatcher.withDefaults();
 
-        // Endpointy obslugiwane przez anonimowe tokeny
+        // Publiczna rejestracja i operacje uczestnikow
         http.securityMatcher(
                 new OrRequestMatcher(
 
+                        // Rejestracja uczestnika
+                        matcher.matcher(
+                                HttpMethod.POST,
+                                "/api/meetings/{meetingId}/registrations"
+                        ),
+
+                        // Pobranie ankiety
                         matcher.matcher(
                                 HttpMethod.GET,
                                 "/api/meetings/{meetingId}/survey"
                         ),
 
+                        // Wypelnienie ankiety
                         matcher.matcher(
                                 HttpMethod.POST,
                                 "/api/meetings/{meetingId}/survey/submit"
                         ),
 
+                        // Pominiecie ankiety
                         matcher.matcher(
                                 HttpMethod.POST,
                                 "/api/meetings/{meetingId}/survey/skip"
@@ -57,7 +66,7 @@ public class SecurityConfig {
                 )
         );
 
-        // Uczestnik korzysta z tokenu w naglowku
+        // Publiczna rejestracja i bezstanowe operacje uczestnikow
         http.csrf(AbstractHttpConfigurer::disable);
 
         // Weryfikacja tokenu w kontrolerze i serwisie

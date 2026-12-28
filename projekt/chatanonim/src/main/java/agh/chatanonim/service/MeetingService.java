@@ -55,6 +55,30 @@ public class MeetingService {
                         "Spotkanie nie istnieje"));
     }
 
+    // Pobranie wlasnego spotkania przez prowadzacego
+    public Meeting getMeetingForHost(
+            UUID meetingId,
+            UUID hostId) {
+
+        if (meetingId == null) {
+            throw new IllegalArgumentException(
+                    "Brak identyfikatora spotkania"
+            );
+        }
+
+        if (hostId == null) {
+            throw new SecurityException(
+                    "Brak dostepu do spotkania"
+            );
+        }
+
+        return meetingRepository
+                .findByIdAndHostId(meetingId, hostId)
+                .orElseThrow(() -> new SecurityException(
+                        "Brak dostepu do spotkania"
+                ));
+    }
+
     // Pobieranie spotkan prowadzacego
     public List<Meeting> getMeetingsByHostId(UUID hostId) {
 
