@@ -98,13 +98,15 @@ EXCEPTION WHEN check_violation THEN
         NULL;
 END;
 
-UPDATE session.anonymous_participant SET blocked = TRUE
+UPDATE session.anonymous_participant
+SET blocked = TRUE, block_reason = 'MANUAL'
 WHERE meeting_id = a AND anonymous_id = 4821;
 IF (SELECT blocked FROM session.anonymous_participant
     WHERE meeting_id = a AND anonymous_id = 4821) IS DISTINCT FROM TRUE THEN
         RAISE EXCEPTION 'Nie udalo sie zablokowac uczestnika';
 END IF;
-UPDATE session.anonymous_participant SET blocked = FALSE
+UPDATE session.anonymous_participant
+SET blocked = FALSE, block_reason = NULL
 WHERE meeting_id = a AND anonymous_id = 4821;
 RAISE NOTICE 'OK 3 - anonimowe sesje';
 
@@ -136,12 +138,30 @@ EXCEPTION WHEN foreign_key_violation THEN
         NULL;
 END;
 
+-- Samodzielna wiadomosc prowadzacego
+INSERT INTO session.message (
+    id, meeting_id, author_id, reply_to_id, text
+)
+VALUES (
+           gen_random_uuid(), a, NULL, NULL,
+           'Witam wszystkich na spotkaniu'
+       );
+
+-- Uczestnik nie moze odpowiadac na pytania
 BEGIN
-INSERT INTO session.message (id, meeting_id, text)
-VALUES (gen_random_uuid(), a, 'Brak autora i pytania');
-RAISE EXCEPTION 'Zaakceptowano niepoprawna postac wiadomosci';
+INSERT INTO session.message (
+    id, meeting_id, author_id, reply_to_id, text
+)
+VALUES (
+           gen_random_uuid(), a, 4821, q,
+           'Niedozwolona odpowiedz uczestnika'
+       );
+
+RAISE EXCEPTION
+        'Zaakceptowano odpowiedz uczestnika';
+
 EXCEPTION WHEN check_violation THEN
-        NULL;
+    NULL;
 END;
     RAISE NOTICE 'OK 4 - wiadomosci';
 
@@ -185,41 +205,282 @@ UPDATE session.survey SET status = 'SKIPPED'
 WHERE meeting_id = b AND anonymous_id = 4821;
 RAISE NOTICE 'OK 5 - ankiety';
 
-    -- 6. Usuniecie tylko spotkania A, bez naruszania spotkania B.
-UPDATE core.meeting SET status = 'FINISHED' WHERE id IN (a, b);
-DELETE FROM session.survey WHERE meeting_id = a;
-DELETE FROM session.message WHERE meeting_id = a;
-DELETE FROM session.anonymous_participant WHERE meeting_id = a;
-DELETE FROM registration.registration WHERE meeting_id = a;
-DELETE FROM core.meeting WHERE id = a;
+-- 6. Usuwanie zgloszen i izolacja spotkan
 
-IF EXISTS (SELECT 1 FROM core.meeting WHERE id = a)
-       OR EXISTS (SELECT 1 FROM registration.registration WHERE meeting_id = a)
-       OR EXISTS (SELECT 1 FROM session.anonymous_participant WHERE meeting_id = a)
-       OR EXISTS (SELECT 1 FROM session.message WHERE meeting_id = a)
-       OR EXISTS (SELECT 1 FROM session.survey WHERE meeting_id = a) THEN
-        RAISE EXCEPTION 'Pozostaly dane spotkania A';
+UPDATE core.meeting
+SET status = 'FINISHED'
+WHERE id IN (a, b);
+
+-- Usuniecie zgloszen spotkania A
+DELETE FROM registration.registration
+WHERE meeting_id = a;
+
+-- Sprawdzenie usuniecia zgloszen
+IF EXISTS (
+    SELECT 1
+    FROM registration.registration
+    WHERE meeting_id = a
+) THEN
+    RAISE EXCEPTION
+        'Nie usunieto zgloszen spotkania A';
 END IF;
 
-    IF (SELECT count(*) FROM core.meeting WHERE id = b) <> 1
-       OR (SELECT count(*) FROM registration.registration WHERE meeting_id = b) <> 1
-       OR (SELECT count(*) FROM session.anonymous_participant WHERE meeting_id = b) <> 1
-       OR (SELECT count(*) FROM session.message WHERE meeting_id = b) <> 2
-       OR (SELECT count(*) FROM session.survey WHERE meeting_id = b) <> 1 THEN
-        RAISE EXCEPTION 'Naruszono dane spotkania B';
-END IF;
-    RAISE NOTICE 'OK 6 - usuwanie spotkania';
+-- Sprawdzenie zachowania danych spotkania B
+IF (SELECT count(*) FROM core.meeting
+    WHERE id = b) <> 1
 
-    -- 7. Sprawdzenie ograniczen roli aplikacji.
-    IF has_schema_privilege(current_user, 'core', 'CREATE')
-       OR has_table_privilege(current_user, 'core.meeting', 'TRUNCATE')
-       OR NOT has_table_privilege(current_user, 'core.meeting', 'DELETE') THEN
-        RAISE EXCEPTION 'Niepoprawne uprawnienia roli aplikacji';
+    OR (SELECT count(*) FROM registration.registration
+        WHERE meeting_id = b) <> 1
+
+    OR (SELECT count(*) FROM session.anonymous_participant
+        WHERE meeting_id = b) <> 1
+
+    OR (SELECT count(*) FROM session.message
+        WHERE meeting_id = b) <> 2
+
+    OR (SELECT count(*) FROM session.survey
+        WHERE meeting_id = b) <> 1 THEN
+
+    RAISE EXCEPTION
+        'Naruszono dane spotkania B';
+
 END IF;
-    RAISE NOTICE 'OK 7 - uprawnienia';
-    RAISE NOTICE 'Wszystkie 7 grup testow SQL zaliczone';
+
+RAISE NOTICE 'OK 6 - usuwanie zgloszen i izolacja spotkan';
+
+    -- 7. Sprawdzenie ograniczen roli aplikacji
+
+IF has_schema_privilege(
+        current_user, 'core', 'CREATE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'core.meeting', 'TRUNCATE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'core.meeting', 'DELETE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'session.message', 'DELETE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'session.anonymous_participant', 'DELETE'
+    )
+
+    OR has_table_privilege(
+        current_user, 'session.survey', 'DELETE'
+    )
+
+    OR NOT has_table_privilege(
+        current_user, 'registration.registration', 'DELETE'
+    ) THEN
+
+    RAISE EXCEPTION
+        'Niepoprawne uprawnienia roli aplikacji';
+
+END IF;
+
+RAISE NOTICE 'OK 7 - uprawnienia';
+
+-- 8. Konta prowadzacych i uprawnienia
+
+IF NOT has_table_privilege(
+        current_user,
+        'core.host_account',
+        'SELECT'
+    )
+
+    OR has_any_column_privilege(
+        current_user,
+        'core.host_account',
+        'INSERT'
+    )
+
+    OR has_any_column_privilege(
+        current_user,
+        'core.host_account',
+        'UPDATE'
+    )
+
+    OR has_table_privilege(
+        current_user,
+        'core.host_account',
+        'DELETE'
+    )
+
+    OR has_table_privilege(
+        current_user,
+        'core.host_account',
+        'TRUNCATE'
+    ) THEN
+
+    RAISE EXCEPTION
+        'Niepoprawne uprawnienia do kont prowadzacych';
+
+END IF;
+
+-- Sprawdzenie mozliwosci odczytu kont
+
+PERFORM id, username, password_hash, enabled
+FROM core.host_account
+LIMIT 1;
+
 END;
 $$;
 
--- Cofamy wszystkie dane utworzone przez ten skrypt i SET LOCAL ROLE.
+-- Powrot do roli administratora
+RESET ROLE;
+
+DO $$
+DECLARE
+host_test UUID := gen_random_uuid();
+
+    login_test TEXT :=
+        'test_' || replace(gen_random_uuid()::text, '-', '');
+
+    enabled_test BOOLEAN;
+
+BEGIN
+
+    -- Utworzenie testowego konta
+
+INSERT INTO core.host_account (
+    id,
+    username,
+    password_hash
+)
+VALUES (
+           host_test,
+           login_test,
+           'TEST_HASH_ONLY'
+       );
+
+-- Sprawdzenie domyslnej aktywnosci konta
+
+SELECT enabled
+INTO enabled_test
+FROM core.host_account
+WHERE id = host_test;
+
+IF enabled_test IS DISTINCT FROM TRUE THEN
+
+        RAISE EXCEPTION
+            'Niepoprawna domyslna aktywnosc konta';
+
+END IF;
+
+    -- Powtorzony login
+
+BEGIN
+
+INSERT INTO core.host_account (
+    id, username, password_hash
+)
+VALUES (
+           gen_random_uuid(),
+           login_test,
+           'TEST_HASH_ONLY'
+       );
+
+RAISE EXCEPTION
+            'Zaakceptowano powtorzony login';
+
+EXCEPTION
+        WHEN unique_violation THEN
+            NULL;
+END;
+
+    -- Zbyt krotki login
+
+BEGIN
+
+INSERT INTO core.host_account (
+    id, username, password_hash
+)
+VALUES (
+           gen_random_uuid(),
+           'ab',
+           'TEST_HASH_ONLY'
+       );
+
+RAISE EXCEPTION
+            'Zaakceptowano zbyt krotki login';
+
+EXCEPTION
+        WHEN check_violation THEN
+            NULL;
+END;
+
+    -- Niedozwolone znaki w loginie
+
+BEGIN
+
+INSERT INTO core.host_account (
+    id, username, password_hash
+)
+VALUES (
+           gen_random_uuid(),
+           'test@host',
+           'TEST_HASH_ONLY'
+       );
+
+RAISE EXCEPTION
+            'Zaakceptowano niedozwolone znaki';
+
+EXCEPTION
+        WHEN check_violation THEN
+            NULL;
+END;
+
+    -- Pusty skrot hasla
+
+BEGIN
+
+INSERT INTO core.host_account (
+    id, username, password_hash
+)
+VALUES (
+           gen_random_uuid(),
+           login_test || '_2',
+           '   '
+       );
+
+RAISE EXCEPTION
+            'Zaakceptowano pusty skrot hasla';
+
+EXCEPTION
+        WHEN check_violation THEN
+            NULL;
+END;
+
+    -- Dezaktywacja konta
+
+UPDATE core.host_account
+SET enabled = FALSE
+WHERE id = host_test;
+
+SELECT enabled
+INTO enabled_test
+FROM core.host_account
+WHERE id = host_test;
+
+IF enabled_test IS DISTINCT FROM FALSE THEN
+
+        RAISE EXCEPTION
+            'Nie udalo sie dezaktywowac konta';
+
+END IF;
+
+    RAISE NOTICE 'OK 8 - konta prowadzacych';
+
+    RAISE NOTICE
+        'Wszystkie 8 grup testow SQL zaliczone';
+
+END;
+$$;
+
+-- Wycofanie wszystkich danych testowych
 ROLLBACK;

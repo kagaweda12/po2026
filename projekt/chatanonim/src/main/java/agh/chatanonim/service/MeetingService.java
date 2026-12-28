@@ -3,6 +3,10 @@ package agh.chatanonim.service;
 import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
 import agh.chatanonim.repository.MeetingRepository;
+import agh.chatanonim.repository.SurveyRepository;
+import agh.chatanonim.event.ChatEndedEvent;
+import org.springframework.context.ApplicationEventPublisher;
+
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,10 +18,18 @@ import java.util.UUID;
 public class MeetingService {
 
     private final MeetingRepository meetingRepository;
+    private final SurveyRepository surveyRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Konstruktor
-    public MeetingService(MeetingRepository meetingRepository) {
+    public MeetingService(
+            MeetingRepository meetingRepository,
+            SurveyRepository surveyRepository,
+            ApplicationEventPublisher eventPublisher) {
+
         this.meetingRepository = meetingRepository;
+        this.surveyRepository = surveyRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     // Tworzenie nowego spotkania
@@ -46,6 +58,30 @@ public class MeetingService {
         return meetingRepository.findById(meetingId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Spotkanie nie istnieje"));
+    }
+
+    // Pobranie wlasnego spotkania przez prowadzacego
+    public Meeting getMeetingForHost(
+            UUID meetingId,
+            UUID hostId) {
+
+        if (meetingId == null) {
+            throw new IllegalArgumentException(
+                    "Brak identyfikatora spotkania"
+            );
+        }
+
+        if (hostId == null) {
+            throw new SecurityException(
+                    "Brak dostepu do spotkania"
+            );
+        }
+
+        return meetingRepository
+                .findByIdAndHostId(meetingId, hostId)
+                .orElseThrow(() -> new SecurityException(
+                        "Brak dostepu do spotkania"
+                ));
     }
 
     // Pobieranie spotkan prowadzacego
@@ -109,5 +145,32 @@ public class MeetingService {
             throw new IllegalStateException(
                     "Status spotkania zostal juz zmieniony");
         }
+    }
+    // Zakonczenie czatu i utworzenie ankiet
+    @Transactional
+    public void endChat(UUID meetingId, UUID hostId) {
+
+        // Sprawdzenie danych wejsciowych
+        if (meetingId == null || hostId == null) {
+
+            throw new IllegalArgumentException(
+                    "Brak identyfikatora spotkania lub prowadzacego"
+            );
+        }
+
+        // Kontrolowana zmiana statusu spotkania
+        changeStatus(
+                meetingId,
+                hostId,
+                MeetingStatus.SURVEY
+        );
+
+        // Utworzenie ankiet dla aktywnych uczestnikow
+        surveyRepository.createSurveysForMeeting(meetingId);
+
+        // Powiadomienie o zakonczeniu czatu
+        eventPublisher.publishEvent(
+                new ChatEndedEvent(meetingId)
+        );
     }
 }

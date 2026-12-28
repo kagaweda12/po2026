@@ -1,0 +1,36 @@
+@startuml
+skinparam preserveAspectRatio xMidYMid meet
+skinparam svgDimensionStyle false
+skinparam defaultFontSize 16
+skinparam shadowing false
+hide circle
+hide empty members
+title ChatAnonim • Etap 4\nWybrane zależności usług czatu
+class ChatService #D9F0FF {
+ +sendQuestion()
+ +sendHostMessage()
+ +replyToQuestion()
+ +getMessagesForParticipant()
+ +getMessagesForHost()
+}
+class MeetingService #D9F0FF {
+ +endChat()
+}
+class AntiSpamService #FFF0CB {
+ ~checkMessageLimit()
+}
+class AnonymousParticipantService #D9F0FF {
+ ~blockParticipantForSpam()
+}
+class MeetingRepository
+class MessageRepository
+class AnonymousParticipantRepository
+MeetingService --> MeetingRepository
+ChatService --> MeetingRepository
+ChatService --> AntiSpamService
+ChatService --> MessageRepository
+ChatService --> AnonymousParticipantService
+AntiSpamService --> MessageRepository
+AntiSpamService --> AnonymousParticipantService
+AnonymousParticipantService --> AnonymousParticipantRepository
+@enduml

@@ -39,4 +39,57 @@ class AnonymousParticipantTest {
 
         assertTrue(participant.isBlocked());
     }
+    @Test
+    void shouldHaveNoBlockReasonForNewParticipant() {
+
+        AnonymousParticipant participant =
+                new AnonymousParticipant(
+                        UUID.randomUUID(),
+                        4821,
+                        "testHash"
+                );
+
+        assertFalse(participant.isBlocked());
+        assertNull(participant.getBlockReason());
+    }
+    @Test
+    void shouldSetManualBlockReason() {
+
+        AnonymousParticipant participant =
+                new AnonymousParticipant(
+                        UUID.randomUUID(),
+                        4821,
+                        "testHash"
+                );
+
+        participant.block();
+
+        assertTrue(participant.isBlocked());
+
+        assertEquals(
+                BlockReason.MANUAL,
+                participant.getBlockReason()
+        );
+    }
+    @Test
+    void shouldNotOverwriteExistingBlockReason() {
+
+        AnonymousParticipant participant =
+                new AnonymousParticipant(
+                        UUID.randomUUID(),
+                        4821,
+                        "testHash",
+                        BlockReason.SPAM
+                );
+
+        // Ponowna proba zablokowania
+        participant.block();
+
+        assertTrue(participant.isBlocked());
+
+        assertEquals(
+                BlockReason.SPAM,
+                participant.getBlockReason()
+        );
+    }
 }

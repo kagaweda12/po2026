@@ -179,16 +179,16 @@ class MeetingStartServiceTest {
         assertEquals(2, sentTokens.size());
 
         assertNotEquals(
-                sentTokens.get(0).token(),
+                sentTokens.getFirst().token(),
                 sentTokens.get(1).token()
         );
 
         assertNotEquals(
-                sentTokens.get(0).email(),
+                sentTokens.getFirst().email(),
                 sentTokens.get(1).email()
         );
 
-        assertEquals(meeting.getId(), sentTokens.get(0).meetingId());
+        assertEquals(meeting.getId(), sentTokens.getFirst().meetingId());
         assertEquals(meeting.getId(), sentTokens.get(1).meetingId());
     }
 
@@ -227,7 +227,7 @@ class MeetingStartServiceTest {
 
         assertEquals(
                 "student1@student.agh.edu.pl",
-                tokenDeliveryService.getSentTokens().get(0).email()
+                tokenDeliveryService.getSentTokens().getFirst().email()
         );
 
         assertEquals(
@@ -472,7 +472,7 @@ class MeetingStartServiceTest {
         assertEquals(
                 java.util.Set.of(first.getEmail(), second.getEmail()),
                 java.util.Set.of(
-                        sentTokens.get(0).email(),
+                        sentTokens.getFirst().email(),
                         sentTokens.get(1).email()
                 )
         );
@@ -480,7 +480,7 @@ class MeetingStartServiceTest {
         // Uwierzytelnienie obu uczestników
         int firstAnonymousId =
                 participantService.authenticateParticipant(
-                        meetingId, sentTokens.get(0).token());
+                        meetingId, sentTokens.getFirst().token());
 
         int secondAnonymousId =
                 participantService.authenticateParticipant(
@@ -562,12 +562,12 @@ class MeetingStartServiceTest {
 
         assertEquals(
                 secondRegistration.getId(),
-                registrations.get(0).getId()
+                registrations.getFirst().getId()
         );
 
         assertEquals(
                 RegistrationStatus.ACCEPTED,
-                registrations.get(0).getStatus()
+                registrations.getFirst().getStatus()
         );
 
         // Brak anonimowych uczestników drugiego spotkania
@@ -585,7 +585,7 @@ class MeetingStartServiceTest {
         assertEquals(
                 meeting.getId(),
                 tokenDeliveryService.getSentTokens()
-                        .get(0).meetingId()
+                        .getFirst().meetingId()
         );
     }
 }

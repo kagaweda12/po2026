@@ -92,4 +92,24 @@ public class SurveyRepository {
         Integer pendingCount = jdbcTemplate.queryForObject(sql, Integer.class, meetingId);
         return pendingCount != null && pendingCount == 0;
     }
+    // Tworzenie ankiet dla niezablokowanych uczestnikow
+    public int createSurveysForMeeting(UUID meetingId) {
+
+        String sql = """
+            INSERT INTO session.survey (
+                meeting_id,
+                anonymous_id,
+                status
+            )
+            SELECT
+                meeting_id,
+                anonymous_id,
+                'PENDING'
+            FROM session.anonymous_participant
+            WHERE meeting_id = ?
+              AND blocked = FALSE
+            """;
+
+        return jdbcTemplate.update(sql, meetingId);
+    }
 }

@@ -1,0 +1,40 @@
+@startuml
+skinparam preserveAspectRatio xMidYMid meet
+skinparam svgDimensionStyle false
+skinparam defaultFontSize 16
+skinparam shadowing false
+hide footbox
+title ChatAnonim • Wysyłanie pytania\nPoprawny token i aktywny czat
+actor Uczestnik as U
+participant ChatService as C #D9F0FF
+participant AntiSpamService as A #FFF0CB
+participant "Obsługa\nuczestników" as P
+database PostgreSQL as D
+U -> C : sendQuestion(...)
+group Transakcja Spring
+ C -> C : Sprawdź treść
+ C -> D : Spotkanie FOR UPDATE
+ C -> C : Sprawdź stan czatu
+ C -> P : Zweryfikuj token
+ P --> C : Numer uczestnika
+ C -> A : checkMessageLimit(...)
+ A -> D : Policz pytania w ostatnich 60 s\ndla uczestnika i spotkania
+ D --> A : Liczba pytań
+ alt Mniej niż 3
+  A --> C : Limit pozwala na zapis
+  C -> D : Zapisz pytanie
+  C -> D : COMMIT
+  C --> U : Zapisana wiadomość
+ else Co najmniej 3
+  A -> P : blockParticipantForSpam(...)
+  P -> D : Zapisz blokadę SPAM
+  A --> C : SpamDetectedException
+  C -> D : COMMIT blokady
+  C --> U : Pytanie odrzucone
+ end
+end
+legend bottom
+  Domyślne limity. Operacje SQL wykonują repozytoria.
+  Transakcję zatwierdza Spring.
+endlegend
+@enduml

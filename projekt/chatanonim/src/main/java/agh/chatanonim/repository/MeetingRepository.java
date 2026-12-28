@@ -50,6 +50,26 @@ public class MeetingRepository {
         return results.stream().findFirst();
     }
 
+    // Pobranie spotkania nalezacego do prowadzacego
+    public Optional<Meeting> findByIdAndHostId(
+            UUID meetingId,
+            UUID hostId) {
+
+        String sql = """
+            SELECT id, name, host_id, status
+            FROM core.meeting
+            WHERE id = ?
+              AND host_id = ?
+            """;
+
+        return jdbcTemplate.query(
+                sql,
+                meetingRowMapper,
+                meetingId,
+                hostId
+        ).stream().findFirst();
+    }
+
     public List<Meeting> findByHostId(UUID hostId) {
         String sql = """
                 SELECT id, name, host_id, status
@@ -101,6 +121,22 @@ public class MeetingRepository {
 
         List<Meeting> results =
                 jdbcTemplate.query(sql, meetingRowMapper, id);
+
+        return results.stream().findFirst();
+    }
+    // Pobranie spotkania ze wspoldzielona blokada odczytu
+    public Optional<Meeting> findByIdForShare(UUID id) {
+
+        String sql = """
+            SELECT id, name, host_id, status
+            FROM core.meeting
+            WHERE id = ?
+            FOR SHARE
+            """;
+
+        List<Meeting> results = jdbcTemplate.query(
+                sql, meetingRowMapper, id
+        );
 
         return results.stream().findFirst();
     }

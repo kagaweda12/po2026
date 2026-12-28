@@ -7,24 +7,28 @@ public class AnonymousParticipant {
     private final UUID meetingId;
     private final int anonymousId;
     private final String tokenHash;
-    private boolean blocked;
+    private BlockReason blockReason;
 
-    public AnonymousParticipant(UUID meetingId,
-                                int anonymousId,
-                                String tokenHash) {
-        this.meetingId = meetingId;
-        this.anonymousId = anonymousId;
-        this.tokenHash = tokenHash;
-        this.blocked = false;
+    // Utworzenie nowego uczestnika
+    public AnonymousParticipant(
+            UUID meetingId,
+            int anonymousId,
+            String tokenHash) {
+
+        this(meetingId, anonymousId, tokenHash, null);
     }
-    public AnonymousParticipant(UUID meetingId,
-                                int anonymousId,
-                                String tokenHash,
-                                boolean blocked) {
+
+    // Odtworzenie uczestnika z bazy danych
+    public AnonymousParticipant(
+            UUID meetingId,
+            int anonymousId,
+            String tokenHash,
+            BlockReason blockReason) {
+
         this.meetingId = meetingId;
         this.anonymousId = anonymousId;
         this.tokenHash = tokenHash;
-        this.blocked = blocked;
+        this.blockReason = blockReason;
     }
 
     public UUID getMeetingId() {
@@ -40,10 +44,18 @@ public class AnonymousParticipant {
     }
 
     public boolean isBlocked() {
-        return blocked;
+        return blockReason != null;
     }
 
+    public BlockReason getBlockReason() {
+        return blockReason;
+    }
+
+    // Reczne blokowanie uczestnika
     public void block() {
-        this.blocked = true;
+
+        if (!isBlocked()) {
+            this.blockReason = BlockReason.MANUAL;
+        }
     }
 }

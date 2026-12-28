@@ -6,6 +6,31 @@ CREATE SCHEMA IF NOT EXISTS core;
 CREATE SCHEMA IF NOT EXISTS registration;
 CREATE SCHEMA IF NOT EXISTS session;
 
+-- Konta prowadzacych
+
+CREATE TABLE core.host_account (
+
+                                   id UUID PRIMARY KEY,
+
+                                   username VARCHAR(64) NOT NULL,
+
+                                   password_hash TEXT NOT NULL,
+
+                                   enabled BOOLEAN NOT NULL DEFAULT TRUE,
+
+                                   CONSTRAINT host_account_username_unique
+                                       UNIQUE (username),
+
+                                   CONSTRAINT host_account_username_check
+                                       CHECK (
+                                           username ~ '^[a-z0-9._-]{3,64}$'
+),
+
+    CONSTRAINT host_account_password_hash_check
+        CHECK (
+            TRIM(password_hash) <> ''
+        )
+);
 CREATE TABLE core.meeting (
     id UUID PRIMARY KEY,
     name TEXT NOT NULL,
@@ -46,6 +71,16 @@ CREATE TABLE session.anonymous_participant (
                                                anonymous_id INTEGER NOT NULL,
                                                token_hash TEXT NOT NULL,
                                                blocked BOOLEAN NOT NULL DEFAULT FALSE,
+                                               block_reason VARCHAR(20),
+
+                                               CONSTRAINT participant_block_reason_check
+                                                   CHECK (
+                                                       (blocked = FALSE AND block_reason IS NULL)
+                                                           OR
+                                                       (blocked = TRUE
+                                                           AND block_reason IS NOT NULL
+                                                           AND block_reason IN ('SPAM', 'MANUAL', 'UNKNOWN'))
+                                                       ),
 
                                                PRIMARY KEY (meeting_id, anonymous_id),
 
@@ -65,6 +100,7 @@ CREATE TABLE session.message (
                                  reply_to_id UUID,
                                  text TEXT NOT NULL,
                                  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                 message_order BIGINT GENERATED ALWAYS AS IDENTITY,
 
                                  UNIQUE (meeting_id, id),
 
@@ -80,14 +116,30 @@ CREATE TABLE session.message (
 
                                  CHECK (TRIM(text) <> ''),
 
-                                 CHECK (
-                                     (author_id IS NOT NULL AND reply_to_id IS NULL)
-                                         OR
-                                     (author_id IS NULL AND reply_to_id IS NOT NULL)
-                                     ),
+                                 CONSTRAINT message_author_reply_check
+                                     CHECK (
+                                         author_id IS NULL
+                                             OR reply_to_id IS NULL
+                                         ),
 
                                  CHECK (reply_to_id <> id)
 );
+-- Indeks do pobierania historii czatu
+CREATE INDEX idx_message_history
+    ON session.message (
+                        meeting_id,
+                        created_at,
+                        message_order
+        );
+
+-- Indeks do obslugi antyspamu
+CREATE INDEX idx_message_antispam
+    ON session.message (
+                        meeting_id,
+                        author_id,
+                        created_at
+        );
+
 CREATE TABLE session.survey (
                                 meeting_id UUID NOT NULL,
                                 anonymous_id INTEGER NOT NULL,

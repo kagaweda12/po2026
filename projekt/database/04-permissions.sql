@@ -16,10 +16,31 @@ TO chatanonim_app;
 GRANT USAGE ON SCHEMA core, registration, session
 TO chatanonim_app;
 
-GRANT SELECT, INSERT, UPDATE, DELETE
-      ON ALL TABLES IN SCHEMA core, registration, session
+-- Podstawowe uprawnienia do tabel aplikacji
+
+GRANT SELECT, INSERT
+      ON core.meeting,
+          registration.registration,
+          session.anonymous_participant,
+          session.message,
+          session.survey
           TO chatanonim_app;
 
+-- Ochrona kont prowadzacych
+
+REVOKE ALL
+    ON core.host_account
+    FROM PUBLIC;
+
+REVOKE ALL
+    ON core.host_account
+    FROM chatanonim_app;
+
+-- Aplikacja moze jedynie odczytywac konta
+
+GRANT SELECT
+    ON core.host_account
+    TO chatanonim_app;
 
 
 -- Etap 2 - ograniczenie uprawnien aplikacji
@@ -57,7 +78,8 @@ GRANT DELETE
 
 -- Blokowanie uczestnikow
 
-GRANT UPDATE (blocked)
+-- Blokowanie uczestnikow i zapis przyczyny
+GRANT UPDATE (blocked, block_reason)
     ON session.anonymous_participant
     TO chatanonim_app;
 
