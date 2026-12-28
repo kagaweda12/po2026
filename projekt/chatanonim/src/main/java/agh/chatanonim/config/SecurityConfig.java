@@ -39,6 +39,18 @@ public class SecurityConfig {
                                 "/api/meetings/{meetingId}/registrations"
                         ),
 
+                        // Wyslanie anonimowego pytania
+                        matcher.matcher(
+                                HttpMethod.POST,
+                                "/api/meetings/{meetingId}/messages"
+                        ),
+
+                        // Pobranie historii czatu
+                        matcher.matcher(
+                                HttpMethod.GET,
+                                "/api/meetings/{meetingId}/messages"
+                        ),
+
                         // Pobranie ankiety
                         matcher.matcher(
                                 HttpMethod.GET,

@@ -5,6 +5,7 @@ import agh.chatanonim.service.SurveyService;
 
 import agh.chatanonim.web.dto.request.SubmitSurveyRequest;
 import agh.chatanonim.web.dto.response.SurveyResponse;
+import agh.chatanonim.security.BearerTokenExtractor;
 
 import jakarta.validation.Valid;
 
@@ -47,7 +48,7 @@ public class SurveyController {
             )
             String authorization) {
 
-        String token = extractToken(authorization);
+        String token = BearerTokenExtractor.extract(authorization);
 
         Survey survey = surveyService.getSurvey(
                 meetingId,
@@ -73,7 +74,7 @@ public class SurveyController {
             @Valid @RequestBody
             SubmitSurveyRequest request) {
 
-        String token = extractToken(authorization);
+        String token = BearerTokenExtractor.extract(authorization);
 
         Survey survey = surveyService.submitSurvey(
                 meetingId,
@@ -98,7 +99,7 @@ public class SurveyController {
             )
             String authorization) {
 
-        String token = extractToken(authorization);
+        String token = BearerTokenExtractor.extract(authorization);
 
         Survey survey = surveyService.skipSurvey(
                 meetingId,
@@ -106,31 +107,6 @@ public class SurveyController {
         );
 
         return createResponse(survey);
-    }
-
-    // Pobranie tokenu z naglowka Authorization
-    private String extractToken(String authorization) {
-
-        if (authorization == null
-                || !authorization.regionMatches(
-                true, 0, "Bearer ", 0, 7
-        )) {
-
-            throw new SecurityException(
-                    "Brak dostepu do ankiety"
-            );
-        }
-
-        String token = authorization.substring(7);
-
-        if (token.isBlank()) {
-
-            throw new SecurityException(
-                    "Brak dostepu do ankiety"
-            );
-        }
-
-        return token;
     }
 
     // Przygotowanie odpowiedzi bez zapisywania w pamieci cache

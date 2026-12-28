@@ -141,13 +141,20 @@ public class ChatService {
             UUID meetingId,
             UUID hostId) {
 
-        // Pobranie aktywnego czatu
-        Meeting meeting = getActiveChat(meetingId);
+        // Pobranie spotkania z blokada wspoldzielona
+        Meeting meeting = meetingRepository
+                .findByIdForShare(meetingId)
+                .orElseThrow(() -> new SecurityException(
+                        "Brak dostepu do spotkania"
+                ));
 
-        // Sprawdzenie uprawnien prowadzacego
+        // Sprawdzenie wlasciciela spotkania
         validateHost(meeting, hostId);
 
-        // Pobranie historii wiadomosci
+        // Sprawdzenie aktywnosci czatu
+        validateChatStatus(meeting);
+
+        // Pobranie historii w kolejnosci chronologicznej
         return messageRepository
                 .findByMeetingIdOrderByCreatedAtAsc(
                         meetingId

@@ -120,6 +120,25 @@ public class HostMeetingController {
                 .build();
     }
 
+    // Zakonczenie czatu i uruchomienie ankiet
+    @PostMapping("/{meetingId}/end-chat")
+    public ResponseEntity<Void> endChat(
+            @PathVariable("meetingId") UUID meetingId,
+            @AuthenticationPrincipal HostPrincipal principal) {
+
+        UUID hostId = getHostId(principal);
+
+        // Zmiana statusu spotkania i utworzenie ankiet
+        meetingService.endChat(
+                meetingId,
+                hostId
+        );
+
+        return ResponseEntity.noContent()
+                .cacheControl(CacheControl.noStore())
+                .build();
+    }
+
     // Pobranie identyfikatora zalogowanego prowadzacego
     private UUID getHostId(HostPrincipal principal) {
 
