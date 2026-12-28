@@ -5,6 +5,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import agh.chatanonim.websocket.ChatHandshakeInterceptor;
+import agh.chatanonim.websocket.ChatSessionRegistry;
+import agh.chatanonim.websocket.ChatWebSocketSender;
+import agh.chatanonim.websocket.HostSocketBinding;
 
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -67,6 +71,12 @@ public class SecurityConfig {
                         matcher.matcher(
                                 HttpMethod.POST,
                                 "/api/meetings/{meetingId}/survey/skip"
+                        ),
+
+                        // Polaczenie WebSocket uczestnika
+                        matcher.matcher(
+                                HttpMethod.GET,
+                                ChatHandshakeInterceptor.PARTICIPANT_PATH
                         )
                 )
         );
@@ -101,7 +111,9 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     public SecurityFilterChain hostSecurityFilterChain(
-            HttpSecurity http) throws Exception {
+            HttpSecurity http,
+            ChatSessionRegistry sessionRegistry,
+            ChatWebSocketSender sender) throws Exception {
 
         // Konfiguracja sesji prowadzacego
         http.sessionManagement(session -> session
@@ -137,6 +149,13 @@ public class SecurityConfig {
                 .requestMatchers("/api/host/**")
                 .hasRole("HOST")
 
+                // Polaczenie WebSocket prowadzacego
+                .requestMatchers(
+                        HttpMethod.GET,
+                        ChatHandshakeInterceptor.HOST_PATH
+                )
+                .hasRole("HOST")
+
                 // Blokowanie pozostalych zadan
                 .anyRequest().denyAll()
         );
@@ -154,6 +173,15 @@ public class SecurityConfig {
 
                 // Poprawne logowanie
                 .successHandler((request, response, authentication) -> {
+
+                    // Powiazanie WebSocket z sesja prowadzacego
+                    request.getSession().setAttribute(
+                            HostSocketBinding.ATTRIBUTE,
+                            new HostSocketBinding(
+                                    sessionRegistry,
+                                    sender
+                            )
+                    );
 
                     response.setStatus(
                             HttpStatus.NO_CONTENT.value()

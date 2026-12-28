@@ -9,6 +9,7 @@ import agh.chatanonim.model.BlockReason;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
 
 @Repository
 public class AnonymousParticipantRepository {
@@ -142,5 +143,23 @@ public class AnonymousParticipantRepository {
         );
 
         return rows == 1;
+    }
+    // Pobranie anonimowych ID niezablokowanych uczestnikow
+    public Set<Integer> findActiveParticipantIds(UUID meetingId) {
+
+        String sql = """
+            SELECT anonymous_id
+            FROM session.anonymous_participant
+            WHERE meeting_id = ?
+            AND blocked = FALSE
+            """;
+
+        return Set.copyOf(
+                jdbcTemplate.queryForList(
+                        sql,
+                        Integer.class,
+                        meetingId
+                )
+        );
     }
 }

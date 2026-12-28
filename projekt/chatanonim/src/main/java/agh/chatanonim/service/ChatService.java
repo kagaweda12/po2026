@@ -7,6 +7,8 @@ import agh.chatanonim.model.Message;
 import agh.chatanonim.repository.MeetingRepository;
 import agh.chatanonim.repository.MessageRepository;
 import java.util.List;
+import agh.chatanonim.event.MessageCreatedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,7 @@ public class ChatService {
     private final AnonymousParticipantService participantService;
     private final ChatProperties chatProperties;
     private final AntiSpamService antiSpamService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Konstruktor
     public ChatService(
@@ -28,13 +31,15 @@ public class ChatService {
             MeetingRepository meetingRepository,
             AnonymousParticipantService participantService,
             ChatProperties chatProperties,
-            AntiSpamService antiSpamService) {
+            AntiSpamService antiSpamService,
+            ApplicationEventPublisher eventPublisher) {
 
         this.messageRepository = messageRepository;
         this.meetingRepository = meetingRepository;
         this.participantService = participantService;
         this.chatProperties = chatProperties;
         this.antiSpamService = antiSpamService;
+        this.eventPublisher = eventPublisher;
     }
 
     // Wysylanie pytania przez uczestnika
@@ -74,10 +79,8 @@ public class ChatService {
                 validText
         );
 
-        // Zapis wiadomosci w bazie
-        messageRepository.save(message);
-
-        return message;
+        // Zapis i powiadomienie odbiorcow
+        return saveAndPublish(message);
     }
 
     // Sprawdzenie poprawnosci tresci wiadomosci
@@ -196,10 +199,8 @@ public class ChatService {
                 validText
         );
 
-        // Zapis w bazie danych
-        messageRepository.save(message);
-
-        return message;
+        // Zapis i powiadomienie odbiorcow
+        return saveAndPublish(message);
     }
     // Odpowiadanie prowadzacego na pytanie uczestnika
     @Transactional
@@ -254,10 +255,8 @@ public class ChatService {
                 validText
         );
 
-        // Zapis odpowiedzi w bazie
-        messageRepository.save(reply);
-
-        return reply;
+        // Zapis i powiadomienie odbiorcow
+        return saveAndPublish(reply);
     }
     // Sprawdzenie czy czat jest aktywny
     private void validateChatStatus(Meeting meeting) {
@@ -278,5 +277,16 @@ public class ChatService {
                     "Brak uprawnien do tego spotkania"
             );
         }
+    }
+    // Zapis wiadomosci i opublikowanie zdarzenia
+    private Message saveAndPublish(Message message) {
+
+        messageRepository.save(message);
+
+        eventPublisher.publishEvent(
+                new MessageCreatedEvent(message)
+        );
+
+        return message;
     }
 }

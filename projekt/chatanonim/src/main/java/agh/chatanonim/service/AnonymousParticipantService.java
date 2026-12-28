@@ -4,6 +4,8 @@ import agh.chatanonim.model.AnonymousParticipant;
 import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
 import agh.chatanonim.model.BlockReason;
+import agh.chatanonim.event.ParticipantBlockedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import agh.chatanonim.repository.AnonymousParticipantRepository;
 import agh.chatanonim.repository.MeetingRepository;
@@ -20,6 +22,7 @@ public class AnonymousParticipantService {
     private final AnonymousParticipantRepository participantRepository;
     private final MeetingRepository meetingRepository;
     private final TokenService tokenService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Generator anonimowych identyfikatorow
     private final SecureRandom secureRandom = new SecureRandom();
@@ -27,15 +30,16 @@ public class AnonymousParticipantService {
     // Maksymalna liczba prob utworzenia uczestnika
     private static final int MAX_ATTEMPTS = 10;
 
-    // Konstruktor
     public AnonymousParticipantService(
             AnonymousParticipantRepository participantRepository,
             MeetingRepository meetingRepository,
-            TokenService tokenService) {
+            TokenService tokenService,
+            ApplicationEventPublisher eventPublisher) {
 
         this.participantRepository = participantRepository;
         this.meetingRepository = meetingRepository;
         this.tokenService = tokenService;
+        this.eventPublisher = eventPublisher;
     }
 
     // Tworzenie anonimowego uczestnika
@@ -220,6 +224,13 @@ public class AnonymousParticipantService {
                 meeting.getId(),
                 anonymousId,
                 reason
+        );
+        // Powiadomienie o zablokowaniu uczestnika
+        eventPublisher.publishEvent(
+                new ParticipantBlockedEvent(
+                        meeting.getId(),
+                        anonymousId
+                )
         );
     }
 }

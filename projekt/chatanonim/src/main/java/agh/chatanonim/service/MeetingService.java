@@ -4,6 +4,8 @@ import agh.chatanonim.model.Meeting;
 import agh.chatanonim.model.MeetingStatus;
 import agh.chatanonim.repository.MeetingRepository;
 import agh.chatanonim.repository.SurveyRepository;
+import agh.chatanonim.event.ChatEndedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 
 import org.springframework.stereotype.Service;
@@ -17,14 +19,17 @@ public class MeetingService {
 
     private final MeetingRepository meetingRepository;
     private final SurveyRepository surveyRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     // Konstruktor
     public MeetingService(
             MeetingRepository meetingRepository,
-            SurveyRepository surveyRepository) {
+            SurveyRepository surveyRepository,
+            ApplicationEventPublisher eventPublisher) {
 
         this.meetingRepository = meetingRepository;
         this.surveyRepository = surveyRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     // Tworzenie nowego spotkania
@@ -162,5 +167,10 @@ public class MeetingService {
 
         // Utworzenie ankiet dla aktywnych uczestnikow
         surveyRepository.createSurveysForMeeting(meetingId);
+
+        // Powiadomienie o zakonczeniu czatu
+        eventPublisher.publishEvent(
+                new ChatEndedEvent(meetingId)
+        );
     }
 }
